@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   build:
@@ -32,9 +33,22 @@ jobs:
           "value=$version" >> $env:GITHUB_OUTPUT
 
       - name: Build installer and portable EXE
-        run: npm run dist
+        shell: pwsh
+        run: |
+          npm run dist 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Report build failure
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tail = if (Test-Path build.log) { (Get-Content build.log -Tail 120) -join "`n" } else { "build.log fehlt" }
+          $body = "Run: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`n`n" + $tail
+          gh issue create --title "Release build failed (v${{ steps.version.outputs.value }})" --body $body
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
