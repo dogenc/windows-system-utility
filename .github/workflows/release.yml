@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - package.json
+      - .github/workflows/release.yml
   workflow_dispatch:
 
 permissions:
@@ -17,6 +18,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Close old build-failure issues
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $open = gh issue list --state open --search "Release build failed in:title" --json number --jq ".[].number"
+          foreach ($number in $open) {
+            gh issue close $number --reason completed
+          }
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -25,14 +36,23 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Read version
+      - name: Check version
         id: version
         shell: pwsh
         run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          "value=$version" >> $env:GITHUB_OUTPUT
+          $value = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          "value=$value" >> $env:GITHUB_OUTPUT
+          $tag = "v$value"
+          $exists = git ls-remote --tags origin "refs/tags/$tag"
+          if ($exists) {
+            "isNew=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Tag $tag existiert bereits. Build und Release werden uebersprungen."
+          } else {
+            "isNew=true" >> $env:GITHUB_OUTPUT
+          }
 
       - name: Build installer and portable EXE
+        if: steps.version.outputs.isNew == 'true'
         shell: pwsh
         run: |
           npm run dist 2>&1 | Tee-Object -FilePath build.log
@@ -51,6 +71,7 @@ jobs:
           gh issue create --title "Release build failed (v${{ steps.version.outputs.value }})" --body $body
 
       - name: Publish release
+        if: steps.version.outputs.isNew == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.value }}
