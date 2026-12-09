@@ -112,6 +112,16 @@ function nullableNum(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+const GPU_SOURCES = new Set<string>([
+  'perf',
+  'nvidia-smi',
+  'amd-smi',
+  'rocm-smi',
+  'xpu-smi',
+  'get-counter',
+  'mixed',
+]);
+
 /* ------------------------------------------------------------------ *
  * PowerShell-Agent (laeuft dauerhaft, liefert JSON-Zeilen)
  * ------------------------------------------------------------------ */
@@ -151,24 +161,142 @@ if ($disp -and ($disp.Name -match 'Intel|UHD|Iris|Radeon\\(TM\\) Graphics|Vega [
   $gpuMaxW = 28.0
 }
 
-# nvidia-smi als Rueckfallebene: liefert auch dann Werte, wenn die
-# GPU-Performance-Counter deaktiviert sind oder der Treiber keine
+# Hersteller-Werkzeuge als Rueckfallebene: sie liefern auch dann Werte,
+# wenn die GPU-Performance-Counter deaktiviert sind oder der Treiber keine
 # Temperaturen ueber WMI bereitstellt.
-$smiPath = $null
+function Get-GpuVendor([string]$gpuName) {
+  if ($gpuName -match 'NVIDIA') { return 'nvidia' }
+  if ($gpuName -match 'AMD|Radeon|ATI') { return 'amd' }
+  if ($gpuName -match 'Intel|Arc|Iris|UHD') { return 'intel' }
+  return 'other'
+}
+
+function Get-Value($node) {
+  if ($null -eq $node) { return $null }
+  if ($node -is [System.Management.Automation.PSCustomObject] -or $node -is [hashtable]) {
+    if ($null -ne $node.value) {
+      $parsed = 0.0
+      if ([double]::TryParse([string]$node.value, [ref]$parsed)) { return $parsed }
+    }
+    return $null
+  }
+  $parsed = 0.0
+  if ([double]::TryParse([string]$node, [ref]$parsed)) { return $parsed }
+  return $null
+}
+
+function Get-Bytes($node) {
+  $value = Get-Value $node
+  if ($null -eq $value) { return $null }
+  $unit = ''
+  if ($node -is [System.Management.Automation.PSCustomObject] -or $node -is [hashtable]) {
+    if ($node.unit) { $unit = [string]$node.unit }
+  }
+  if ($unit -match '^B$|byte') { return $value }
+  if ($unit -match 'KB') { return $value * 1KB }
+  if ($unit -match 'GB') { return $value * 1GB }
+  return $value * 1MB
+}
+
+function Set-GpuValues($gpu, $usage, $temp, $used, $total, [string]$source, [bool]$counterPresent) {
+  $provided = $false
+  if ($null -ne $usage -and -not $counterPresent) {
+    $gpu.usage = [Math]::Min(100.0, [double]$usage)
+    $provided = $true
+  }
+  # Hersteller-Werkzeuge kennen den echten VRAM; Win32_VideoController
+  # meldet bei grossen Karten oft nur 4 GB. Deshalb haben sie Vorrang.
+  if ($null -ne $used) {
+    $gpu.memoryUsed = [double]$used
+    $provided = $true
+  }
+  if ($null -ne $total -and [double]$total -gt 0) {
+    $gpu.memoryTotal = [double]$total
+    $provided = $true
+  }
+  if ($null -ne $temp -and $gpu.temp -eq $null) {
+    $gpu.temp = [double]$temp
+    $provided = $true
+  }
+  if ($provided) {
+    if ($gpu.source -eq 'perf') { $gpu.source = 'mixed' }
+    elseif ($gpu.source -eq 'none') { $gpu.source = $source }
+  }
+  return $provided
+}
+
+function Find-MetricValue($node, [string[]]$patterns, [string[]]$blocked) {
+  if ($null -eq $node) { return $null }
+  if ($node -is [System.Collections.IEnumerable] -and -not ($node -is [string])) {
+    foreach ($item in $node) {
+      $found = Find-MetricValue $item $patterns $blocked
+      if ($null -ne $found) { return $found }
+    }
+    return $null
+  }
+  if ($node -is [System.Management.Automation.PSCustomObject]) {
+    foreach ($prop in $node.PSObject.Properties) {
+      $name = [string]$prop.Name
+      $isBlocked = $false
+      foreach ($block in $blocked) {
+        if ($name -match $block) { $isBlocked = $true; break }
+      }
+      if (-not $isBlocked) {
+        foreach ($pattern in $patterns) {
+          if ($name -match $pattern) {
+            $parsed = 0.0
+            if ([double]::TryParse([string]$prop.Value, [ref]$parsed)) { return $parsed }
+          }
+        }
+      }
+      $found = Find-MetricValue $prop.Value $patterns $blocked
+      if ($null -ne $found) { return $found }
+    }
+  }
+  return $null
+}
+
+$nvPath = $null
 try {
   foreach ($candidate in @(
-    (Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'),
-    (Join-Path $env:ProgramFiles 'NVIDIA Corporation\NVSMI\nvidia-smi.exe')
+    (Join-Path $env:SystemRoot 'System32\\nvidia-smi.exe'),
+    (Join-Path $env:ProgramFiles 'NVIDIA Corporation\\NVSMI\\nvidia-smi.exe')
   )) {
-    if (Test-Path $candidate) { $smiPath = $candidate; break }
+    if (Test-Path $candidate) { $nvPath = $candidate; break }
   }
 } catch { }
-if (-not $smiPath) {
-  $smiCmd = Get-Command -Name 'nvidia-smi.exe', 'nvidia-smi' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($smiCmd) { $smiPath = $smiCmd.Source }
+if (-not $nvPath) {
+  $nvCmd = Get-Command -Name 'nvidia-smi.exe', 'nvidia-smi' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($nvCmd) { $nvPath = $nvCmd.Source }
 }
+
+$amdPath = $null
+$amdCmd = Get-Command -Name 'amd-smi.exe', 'amd-smi' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($amdCmd) { $amdPath = $amdCmd.Source }
+
+$rocmPath = $null
+$rocmCmd = Get-Command -Name 'rocm-smi.exe', 'rocm-smi' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($rocmCmd) { $rocmPath = $rocmCmd.Source }
+
+$intelPath = $null
+try {
+  foreach ($candidate in @(
+    (Join-Path $env:ProgramFiles 'Intel\\XPU Manager\\xpu-smi.exe'),
+    (Join-Path $env:ProgramFiles 'Intel\\XPU Manager\\bin\\xpu-smi.exe')
+  )) {
+    if (Test-Path $candidate) { $intelPath = $candidate; break }
+  }
+} catch { }
+if (-not $intelPath) {
+  $intelCmd = Get-Command -Name 'xpu-smi.exe', 'xpu-smi' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($intelCmd) { $intelPath = $intelCmd.Source }
+}
+
 $smiTick = 0
-$smiFails = 0
+$nvFails = 0
+$amdFails = 0
+$rocmFails = 0
+$intelFails = 0
 
 while ($true) {
   $p = [ordered]@{
@@ -288,80 +416,205 @@ while ($true) {
     $p.gpus = $gpus
   } catch { }
 
-  # Fallback nur, wenn Counter fehlen, keine GPU erkannt wurde oder
-  # mindestens eine Temperatur fehlt. Hoechstens alle vier Runden neu fragen.
+  # Rueckfallebene fuer alle Hersteller. Nur fragen, wenn Counter fehlen,
+  # keine GPU erkannt wurde oder eine Temperatur fehlt. Hoechstens alle
+  # vier Runden, damit kein Prozess dauerhaft gestartet wird.
   $smiTick++
-  $smiNeeded = $false
-  if ($gpus.Count -eq 0) { $smiNeeded = $true }
-  elseif (-not $hasEngineCounter) { $smiNeeded = $true }
-  elseif (@($gpus | Where-Object { $_.temp -eq $null }).Count -gt 0) { $smiNeeded = $true }
+  $needFallback = $false
+  if ($gpus.Count -eq 0) { $needFallback = $true }
+  elseif (-not $hasEngineCounter) { $needFallback = $true }
+  elseif (@($gpus | Where-Object { $_.temp -eq $null }).Count -gt 0) { $needFallback = $true }
 
-  if ($smiPath -and $smiNeeded -and ($smiTick -eq 1 -or ($smiTick % 4) -eq 0)) {
-    try {
-      $smiLines = @(& $smiPath '--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu' '--format=csv,noheader,nounits' 2>$null)
-      $smiOk = $false
-      $smiPos = 0
+  if ($needFallback -and ($smiTick -eq 1 -or ($smiTick % 4) -eq 0)) {
+    $nvTargets = @($gpus | Where-Object { (Get-GpuVendor $_.name) -eq 'nvidia' })
+    $amdTargets = @($gpus | Where-Object { (Get-GpuVendor $_.name) -eq 'amd' })
+    $intelTargets = @($gpus | Where-Object { (Get-GpuVendor $_.name) -eq 'intel' })
 
-      foreach ($line in $smiLines) {
-        $parts = @($line -split ',')
-        if ($parts.Count -lt 5) { continue }
+    # NVIDIA
+    if ($nvPath -and ($nvTargets.Count -gt 0 -or $gpus.Count -eq 0)) {
+      try {
+        $nvLines = @(& $nvPath '--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu' '--format=csv,noheader,nounits' 2>$null)
+        $nvOk = $false
+        $nvPos = 0
 
-        $smiName = ([string]$parts[0]).Trim()
-        $smiUsage = ([string]$parts[1]).Trim()
-        $smiUsed = ([string]$parts[2]).Trim()
-        $smiTotal = ([string]$parts[3]).Trim()
-        $smiTemp = ([string]$parts[4]).Trim()
+        foreach ($line in $nvLines) {
+          $parts = @($line -split ',')
+          if ($parts.Count -lt 5) { continue }
 
-        $target = $gpus | Where-Object { $_.name -eq $smiName } | Select-Object -First 1
-        if (-not $target) { $target = $gpus | Where-Object { $_.name -match 'NVIDIA' } | Select-Object -First 1 }
-        if (-not $target -and $smiPos -lt $gpus.Count) { $target = $gpus[$smiPos] }
+          $nvName = ([string]$parts[0]).Trim()
+          $nvUsage = ([string]$parts[1]).Trim()
+          $nvUsed = ([string]$parts[2]).Trim()
+          $nvTotal = ([string]$parts[3]).Trim()
+          $nvTemp = ([string]$parts[4]).Trim()
 
-        if (-not $target) {
-          $target = @{ name = $smiName; usage = $null; memoryTotal = $null; memoryUsed = $null; temp = $null; source = 'nvidia-smi' }
-          $gpus += $target
+          $target = $gpus | Where-Object { $_.name -eq $nvName } | Select-Object -First 1
+          if (-not $target) { $target = $gpus | Where-Object { (Get-GpuVendor $_.name) -eq 'nvidia' } | Select-Object -First 1 }
+          if (-not $target -and $nvPos -lt $gpus.Count) { $target = $gpus[$nvPos] }
+
+          if (-not $target) {
+            $target = @{ name = $nvName; usage = $null; memoryTotal = $null; memoryUsed = $null; temp = $null; source = 'nvidia-smi' }
+            $gpus += $target
+          }
+
+          $nvProvided = $false
+          if (-not $hasEngineCounter -and $nvUsage -notmatch 'N/A') {
+            $target.usage = [Math]::Min(100.0, [double]$nvUsage)
+            $nvProvided = $true
+          }
+          if ($nvUsed -notmatch 'N/A') {
+            $target.memoryUsed = [double]$nvUsed * 1MB
+            $nvProvided = $true
+          }
+          if ($nvTotal -notmatch 'N/A') {
+            $target.memoryTotal = [double]$nvTotal * 1MB
+            $nvProvided = $true
+          }
+          if ($target.temp -eq $null -and $nvTemp -notmatch 'N/A') {
+            $target.temp = [double]$nvTemp
+            $nvProvided = $true
+          }
+
+          if ($nvProvided) {
+            if ($target.source -eq 'perf') { $target.source = 'mixed' }
+            elseif ($target.source -eq 'none') { $target.source = 'nvidia-smi' }
+          }
+
+          $nvOk = $true
+          $nvPos++
         }
 
-        $provided = $false
-        if (-not $hasEngineCounter -and $smiUsage -notmatch 'N/A') {
-          $target.usage = [Math]::Min(100.0, [double]$smiUsage)
-          $provided = $true
-        }
-        # nvidia-smi kennt den echten VRAM; Win32_VideoController meldet bei
-        # grossen Karten oft nur 4 GB. Deshalb hat nvidia-smi Vorrang.
-        if ($smiUsed -notmatch 'N/A') {
-          $target.memoryUsed = [double]$smiUsed * 1MB
-          $provided = $true
-        }
-        if ($smiTotal -notmatch 'N/A') {
-          $target.memoryTotal = [double]$smiTotal * 1MB
-          $provided = $true
-        }
-        if ($target.temp -eq $null -and $smiTemp -notmatch 'N/A') {
-          $target.temp = [double]$smiTemp
-          $provided = $true
-        }
-
-        if ($provided) {
-          if ($target.source -eq 'perf') { $target.source = 'mixed' }
-          elseif ($target.source -eq 'none') { $target.source = 'nvidia-smi' }
-        }
-
-        $smiOk = $true
-        $smiPos++
+        if ($nvOk) { $nvFails = 0 } else { $nvFails++ }
+      } catch {
+        $nvFails++
       }
 
-      if ($smiOk) {
-        $smiFails = 0
-        $p.gpus = $gpus
-      } else {
-        $smiFails++
-      }
-    } catch {
-      $smiFails++
+      if ($nvFails -ge 3) { $nvPath = $null }
     }
 
-    # Kein NVIDIA-Werkzeug vorhanden? Dann nicht jede Runde erneut starten.
-    if ($smiFails -ge 3) { $smiPath = $null }
+    # AMD: amd-smi (ROCm), danach rocm-smi.
+    if ($amdTargets.Count -gt 0) {
+      $amdGpu = $amdTargets[0]
+      $amdDone = $false
+
+      if ($amdPath) {
+        try {
+          $amdRaw = (& $amdPath 'metric' '--json' 2>$null | Out-String)
+          if ($amdRaw -match 'gpu_data') {
+            $amdData = $amdRaw | ConvertFrom-Json
+            $amdRow = @($amdData.gpu_data)[0]
+            if ($amdRow) {
+              $amdUsage = $null
+              if ($amdRow.usage) { $amdUsage = Get-Value $amdRow.usage.gfx_activity }
+              if ($null -eq $amdUsage -and $amdRow.activity) { $amdUsage = Get-Value $amdRow.activity.gfx_activity }
+
+              $amdTemp = $null
+              if ($amdRow.temperature) {
+                $amdTemp = Get-Value $amdRow.temperature.edge
+                if ($null -eq $amdTemp) { $amdTemp = Get-Value $amdRow.temperature.hotspot_temperature }
+                if ($null -eq $amdTemp) { $amdTemp = Get-Value $amdRow.temperature.temperature }
+              }
+
+              $amdMem = $null
+              if ($amdRow.mem_usage) { $amdMem = $amdRow.mem_usage }
+              elseif ($amdRow.vram) { $amdMem = $amdRow.vram }
+              elseif ($amdRow.fb_memory_usage) { $amdMem = $amdRow.fb_memory_usage }
+
+              $amdUsed = $null
+              $amdTotal = $null
+              if ($amdMem) {
+                $amdUsed = Get-Bytes $amdMem.used_vram
+                if ($null -eq $amdUsed) { $amdUsed = Get-Bytes $amdMem.vram_used }
+                if ($null -eq $amdUsed) { $amdUsed = Get-Bytes $amdMem.used }
+                $amdTotal = Get-Bytes $amdMem.total_vram
+                if ($null -eq $amdTotal) { $amdTotal = Get-Bytes $amdMem.vram_total }
+                if ($null -eq $amdTotal) { $amdTotal = Get-Bytes $amdMem.total }
+              }
+
+              if (Set-GpuValues $amdGpu $amdUsage $amdTemp $amdUsed $amdTotal 'amd-smi' $hasEngineCounter) {
+                $amdDone = $true
+                $amdFails = 0
+              }
+            }
+          }
+        } catch {
+          $amdFails++
+        }
+        if ($amdFails -ge 3) { $amdPath = $null }
+      }
+
+      if (-not $amdDone -and $rocmPath) {
+        try {
+          $rocmRaw = (& $rocmPath '--showuse' '--showtemp' '--showmeminfo' 'vram' '--json' 2>$null | Out-String)
+          $rocmData = $rocmRaw | ConvertFrom-Json
+          $rocmCard = $null
+          foreach ($prop in $rocmData.PSObject.Properties) {
+            if ($prop.Name -match '^(card|GPU\\[)') { $rocmCard = $prop.Value; break }
+          }
+          if ($rocmCard) {
+            $rocmUsage = $null
+            $rocmTemp = $null
+            $rocmUsed = $null
+            $rocmTotal = $null
+            if ($rocmCard.'GPU use (%)') { $rocmUsage = [double]$rocmCard.'GPU use (%)' }
+            if ($rocmCard.'Temperature (Sensor edge) (C)') { $rocmTemp = [double]$rocmCard.'Temperature (Sensor edge) (C)' }
+            elseif ($rocmCard.'Temperature (Sensor junction) (C)') { $rocmTemp = [double]$rocmCard.'Temperature (Sensor junction) (C)' }
+            if ($rocmCard.'VRAM Total Used Memory (B)') { $rocmUsed = [double]$rocmCard.'VRAM Total Used Memory (B)' }
+            if ($rocmCard.'VRAM Total Memory (B)') { $rocmTotal = [double]$rocmCard.'VRAM Total Memory (B)' }
+
+            if (Set-GpuValues $amdGpu $rocmUsage $rocmTemp $rocmUsed $rocmTotal 'rocm-smi' $hasEngineCounter) {
+              $rocmFails = 0
+            }
+          }
+        } catch {
+          $rocmFails++
+        }
+        if ($rocmFails -ge 3) { $rocmPath = $null }
+      }
+    }
+
+    # Intel: xpu-smi (Intel XPU Manager).
+    if ($intelTargets.Count -gt 0 -and $intelPath) {
+      try {
+        $intelRaw = (& $intelPath 'stats' '-d' '0' '-j' 2>$null | Out-String)
+        $intelData = $intelRaw | ConvertFrom-Json
+        $intelUsage = Find-MetricValue $intelData @('^gpu_util(ization)?$', 'gpu_util', 'utilization') @('mem', 'memory', 'power', 'bandwidth')
+        $intelTemp = Find-MetricValue $intelData @('^gpu_temp(erature)?$', 'gpu_temp', 'temperature') @('mem', 'memory', 'threshold', 'max', 'min')
+        $intelUsed = Find-MetricValue $intelData @('mem_used', 'memory_used', 'vram_used', 'used_memory') @('util', 'bandwidth', 'throughput')
+        $intelTotal = Find-MetricValue $intelData @('mem_size', 'memory_size', 'vram_total', 'mem_total', 'total_memory') @('util', 'bandwidth', 'throughput')
+        if ($null -ne $intelUsed) { $intelUsed = [double]$intelUsed * 1MB }
+        if ($null -ne $intelTotal) { $intelTotal = [double]$intelTotal * 1MB }
+
+        if (Set-GpuValues $intelTargets[0] $intelUsage $intelTemp $intelUsed $intelTotal 'xpu-smi' $hasEngineCounter) {
+          $intelFails = 0
+        }
+      } catch {
+        $intelFails++
+      }
+      if ($intelFails -ge 3) { $intelPath = $null }
+    }
+
+    # Letzter Versuch ohne Hersteller-Tool: der Windows-Counter liefert
+    # manchmal Werte, wenn die WMI-Klasse fehlt.
+    if (-not $hasEngineCounter -and $gpus.Count -gt 0) {
+      try {
+        $counter = Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -ErrorAction SilentlyContinue
+        $counterSum = 0.0
+        $counterSeen = $false
+        foreach ($sample in @($counter.CounterSamples)) {
+          if ($sample.InstanceName -match 'engtype_3D') {
+            $counterSum += [double]$sample.CookedValue
+            $counterSeen = $true
+          }
+        }
+        if ($counterSeen) {
+          $gpus[0].usage = [Math]::Min(100.0, $counterSum)
+          if ($gpus[0].source -eq 'none') { $gpus[0].source = 'get-counter' }
+          elseif ($gpus[0].source -eq 'perf') { $gpus[0].source = 'mixed' }
+        }
+      } catch { }
+    }
+
+    $p.gpus = $gpus
   }
 
   try {
@@ -897,10 +1150,7 @@ export class TelemetryService {
         memoryUsedBytes: nullableNum(gpu.memoryUsed),
         memoryTotalBytes: nullableNum(gpu.memoryTotal),
         temperatureC: nullableNum(gpu.temp),
-        source:
-          source === 'perf' || source === 'nvidia-smi' || source === 'mixed'
-            ? source
-            : 'none',
+        source: GPU_SOURCES.has(source) ? (source as MonitorGpu['source']) : 'none',
       };
     });
 
@@ -933,16 +1183,18 @@ export class TelemetryService {
     if (!IS_WINDOWS) notes.push('Live-Sensoren stehen nur unter Windows zur Verfuegung.');
     else if (!payload) notes.push('Sensor-Agent nicht erreichbar – reduzierte Messung aktiv.');
     if (temperatures.length === 0) {
-      notes.push('Temperatur nicht verfuegbar: kein ACPI-, Hardware- oder nvidia-smi-Sensor.');
+      notes.push('Temperatur nicht verfuegbar: kein ACPI-, Hardware- oder Hersteller-Sensor.');
     }
     if (gpus.length === 0) {
-      notes.push('GPU-Daten nicht verfuegbar: kein Performance-Counter und kein nvidia-smi.');
+      notes.push('GPU-Daten nicht verfuegbar: kein Performance-Counter und kein Hersteller-Tool.');
     } else {
       if (gpus.every((gpu) => gpu.temperatureC === null)) {
         notes.push('GPU-Temperatur nicht verfuegbar: der Treiber meldet keinen Sensor.');
       }
-      if (gpus.some((gpu) => gpu.source === 'nvidia-smi' || gpu.source === 'mixed')) {
-        notes.push('GPU-Werte stammen ganz oder teilweise aus nvidia-smi.');
+      if (gpus.some((gpu) => gpu.source !== 'perf' && gpu.source !== 'none')) {
+        notes.push(
+          'GPU-Werte stammen ganz oder teilweise aus einem Hersteller-Tool (nvidia-smi, amd-smi, xpu-smi).',
+        );
       }
     }
     if (power.estimated) notes.push('Watt-Werte sind aus Auslastung und TDP geschaetzt.');

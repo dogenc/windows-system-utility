@@ -91,7 +91,11 @@ const SERVICE_STATE: Record<string, string> = {
 const GPU_SOURCE: Record<MonitorGpu['source'], string> = {
   perf: 'Performance-Counter',
   'nvidia-smi': 'nvidia-smi',
-  mixed: 'Counter + nvidia-smi',
+  'amd-smi': 'amd-smi',
+  'rocm-smi': 'rocm-smi',
+  'xpu-smi': 'xpu-smi',
+  'get-counter': 'Windows-Counter',
+  mixed: 'Counter + Hersteller-Tool',
   none: 'keine Quelle',
 };
 
@@ -390,9 +394,9 @@ function renderMonitor(snapshot: MonitorSnapshot): void {
 }
 
 function gpuLabel(gpu: MonitorGpu): string {
-  if (gpu.source === 'nvidia-smi') return `${gpu.name} · nvidia-smi`;
-  if (gpu.source === 'mixed') return `${gpu.name} · Counter + nvidia-smi`;
-  return gpu.name;
+  if (gpu.source === 'perf' || gpu.source === 'none') return gpu.name;
+
+  return `${gpu.name} · ${GPU_SOURCE[gpu.source]}`;
 }
 
 function compactModel(model: string): string {

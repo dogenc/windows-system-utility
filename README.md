@@ -33,7 +33,7 @@ Unter Windows läuft ein einzelner, dauerhafter PowerShell-Agent. Er liest die
 Performance-Counter im 1,5-Sekunden-Takt und liefert eine JSON-Zeile pro Messung:
 
 - **CPU** – Gesamtauslastung, jeder Kern einzeln, Modell, Kerne, Threads, Takt
-- **GPU** – Auslastung, VRAM, Temperatur. Fehlen die Performance-Counter oder die Temperatursensoren, liefert `nvidia-smi` die Werte. Die App zeigt die Quelle an.
+- **GPU** – Auslastung, VRAM, Temperatur. Fehlen die Performance-Counter oder die Temperatursensoren, liefert das Hersteller-Werkzeug die Werte: `nvidia-smi` (NVIDIA), `amd-smi` oder `rocm-smi` (AMD), `xpu-smi` (Intel). Zuletzt versucht die App den Windows-Counter. Die App zeigt die Quelle an.
 - **Arbeitsspeicher** – belegt, frei, Auslagerungsdatei
 - **Datenträger** – Kapazität je Laufwerk, Lesen/Schreiben pro Sekunde, Aktivität
 - **Netzwerk** – Empfangen/Senden pro Sekunde, Link-Geschwindigkeit
