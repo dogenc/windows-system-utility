@@ -304,7 +304,7 @@ while ($true) {
   $otherWatts = [Math]::Round($baseW + $diskWatts, 1)
   $totalWatts = [Math]::Round($cpuWatts + $gpuWatts + $otherWatts, 1)
   $estimated = $true
-  $source = 'TDP-Modell (Schaetzung)'
+  $source = 'TDP-Modell (Schätzung)'
   $batteryPercent = $null
   $batteryCharging = $null
 
@@ -873,7 +873,7 @@ export class TelemetryService {
       gpuWatts,
       otherWatts,
       estimated: true,
-      source: 'TDP-Schaetzung',
+      source: 'TDP-Schätzung',
       batteryPercent: null,
       batteryCharging: null,
     };
