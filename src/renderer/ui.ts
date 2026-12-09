@@ -87,7 +87,9 @@ export function formatCount(value: number): string {
   return Math.round(value).toLocaleString('de-DE');
 }
 
-export function formatPercent(value: number, digits = 0): string {
+export function formatPercent(value: number | null | undefined, digits = 0): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '–';
+
   return `${value.toLocaleString('de-DE', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -135,6 +137,10 @@ export function updateRing(ring: HTMLElement, value: number, text?: string): voi
 
   const label = ring.querySelector<HTMLElement>('.ring__value');
   if (label) label.textContent = text ?? String(Math.round(percent));
+
+  // Ohne Wert ergibt die Einheit "%" keinen Sinn.
+  const unit = ring.querySelector<HTMLElement>('.ring__center span');
+  if (unit) unit.style.visibility = text === '–' ? 'hidden' : '';
 
   ring.classList.toggle('is-warm', percent >= 70 && percent < 88);
   ring.classList.toggle('is-hot', percent >= 88);

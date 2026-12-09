@@ -88,6 +88,13 @@ const SERVICE_STATE: Record<string, string> = {
   Unknown: 'Unbekannt',
 };
 
+const GPU_SOURCE: Record<MonitorGpu['source'], string> = {
+  perf: 'Performance-Counter',
+  'nvidia-smi': 'nvidia-smi',
+  mixed: 'Counter + nvidia-smi',
+  none: 'keine Quelle',
+};
+
 const SERVICE_START: Record<string, string> = {
   Automatic: 'Automatisch',
   'Automatic (Delayed Start)': 'Automatisch (verzögert)',
@@ -161,7 +168,7 @@ function renderChips(snapshot: MonitorSnapshot): void {
   setText('stat-ram', formatPercent(snapshot.memory.usagePercent));
 
   const gpu = snapshot.gpus[0];
-  setText('stat-gpu', gpu ? formatPercent(gpu.usagePercent) : '–');
+  setText('stat-gpu', gpu && gpu.usagePercent !== null ? formatPercent(gpu.usagePercent) : '–');
   setText('stat-power', `${Math.round(snapshot.power.watts)} W`);
   setText(
     'stat-net',
@@ -196,9 +203,10 @@ function renderDashboard(snapshot: MonitorSnapshot): void {
   );
 
   const gpu = snapshot.gpus[0];
+  const gpuUsage = gpu?.usagePercent ?? null;
 
   updateRing(byId('dash-cpu-ring'), snapshot.cpu.usagePercent);
-  updateRing(byId('dash-gpu-ring'), gpu?.usagePercent ?? 0, gpu ? undefined : '–');
+  updateRing(byId('dash-gpu-ring'), gpuUsage ?? 0, gpuUsage === null ? '–' : undefined);
   updateRing(byId('dash-ram-ring'), snapshot.memory.usagePercent);
 
   const systemDisk =
@@ -210,8 +218,20 @@ function renderDashboard(snapshot: MonitorSnapshot): void {
     'dash-cpu-sub',
     `${snapshot.cpu.model.replace(/\(R\)|\(TM\)|CPU|Processor/gi, '').replace(/\s+/g, ' ').trim() || 'CPU'}`,
   );
-  setText('dash-gpu-tag', gpu?.temperatureC ? `${Math.round(gpu.temperatureC)} °C` : '–');
-  setText('dash-gpu-sub', gpu?.name ?? 'Keine GPU gemeldet');
+  setText(
+    'dash-gpu-tag',
+    gpu?.temperatureC !== null && gpu?.temperatureC !== undefined
+      ? `${Math.round(gpu.temperatureC)} °C`
+      : '–',
+  );
+  setText(
+    'dash-gpu-sub',
+    gpu
+      ? gpu.temperatureC === null
+        ? `${gpu.name} · Temperatur nicht verfügbar`
+        : gpu.name
+      : 'GPU-Daten nicht verfügbar',
+  );
   setText(
     'dash-ram-tag',
     `${formatBytes(snapshot.memory.usedBytes)} / ${formatBytes(snapshot.memory.totalBytes)}`,
@@ -287,14 +307,30 @@ function renderMonitor(snapshot: MonitorSnapshot): void {
   );
 
   /* GPU */
-  setText('mon-gpu-name', gpu?.name ?? 'Keine GPU gemeldet');
+  setText('mon-gpu-name', gpu ? gpuLabel(gpu) : 'Keine GPU-Daten verfügbar');
   setText(
     'mon-gpu-temp',
-    gpu?.temperatureC ? `${Math.round(gpu.temperatureC)} °C` : 'kein Sensor',
+    gpu?.temperatureC !== null && gpu?.temperatureC !== undefined
+      ? `${Math.round(gpu.temperatureC)} °C`
+      : 'Temp. nicht verfügbar',
   );
-  updateRing(byId('mon-gpu-ring'), gpu?.usagePercent ?? 0, gpu ? undefined : '–');
-  setText('mon-gpu-vram', gpu?.memoryUsedBytes ? formatBytes(gpu.memoryUsedBytes) : '–');
-  setText('mon-gpu-vram-total', gpu?.memoryTotalBytes ? formatBytes(gpu.memoryTotalBytes) : '–');
+  updateRing(
+    byId('mon-gpu-ring'),
+    gpu?.usagePercent ?? 0,
+    gpu?.usagePercent === null || gpu?.usagePercent === undefined ? '–' : undefined,
+  );
+  setText(
+    'mon-gpu-vram',
+    gpu?.memoryUsedBytes !== null && gpu?.memoryUsedBytes !== undefined
+      ? formatBytes(gpu.memoryUsedBytes)
+      : 'nicht verfügbar',
+  );
+  setText(
+    'mon-gpu-vram-total',
+    gpu?.memoryTotalBytes !== null && gpu?.memoryTotalBytes !== undefined
+      ? formatBytes(gpu.memoryTotalBytes)
+      : 'nicht verfügbar',
+  );
   sparks['mon-gpu']?.update(
     history.map((sample) => sample.gpus[0]?.usagePercent ?? 0),
     100,
@@ -353,6 +389,12 @@ function renderMonitor(snapshot: MonitorSnapshot): void {
   renderSensors(snapshot);
 }
 
+function gpuLabel(gpu: MonitorGpu): string {
+  if (gpu.source === 'nvidia-smi') return `${gpu.name} · nvidia-smi`;
+  if (gpu.source === 'mixed') return `${gpu.name} · Counter + nvidia-smi`;
+  return gpu.name;
+}
+
 function compactModel(model: string): string {
   return model
     .replace(/\(R\)|\(TM\)|\(tm\)/g, '')
@@ -395,11 +437,11 @@ function renderTempStrip(snapshot: MonitorSnapshot): void {
     'mon-temp-hint',
     snapshot.temperatures.length > 0
       ? `${snapshot.temperatures.length} Sensoren`
-      : 'keine Sensoren',
+      : 'nicht verfügbar',
   );
 
   if (snapshot.temperatures.length === 0) {
-    host.replaceChildren(el('p', 'placeholder', 'Keine Temperatur-Sensoren gemeldet.'));
+    host.replaceChildren(el('p', 'placeholder', 'Temperatur nicht verfügbar.'));
     return;
   }
 
@@ -418,7 +460,7 @@ function renderSensors(snapshot: MonitorSnapshot): void {
   /* Thermische Sensoren */
   const tempHost = byId('sensor-temps');
   if (snapshot.temperatures.length === 0) {
-    tempHost.replaceChildren(el('p', 'placeholder', 'Keine Sensoren gemeldet.'));
+    tempHost.replaceChildren(el('p', 'placeholder', 'Temperatur nicht verfügbar.'));
   } else {
     tempHost.replaceChildren(
       ...snapshot.temperatures.map((sensor) => {
@@ -460,11 +502,18 @@ function renderSensors(snapshot: MonitorSnapshot): void {
           'div',
           'sensor-row__meta',
           [
-            `Auslastung ${formatPercent(gpu.usagePercent)}`,
-            gpu.memoryTotalBytes ? `VRAM ${formatBytes(gpu.memoryTotalBytes)}` : null,
-            gpu.temperatureC ? `${gpu.temperatureC.toFixed(1)} °C` : null,
+            gpu.usagePercent === null
+              ? 'Auslastung nicht verfügbar'
+              : `Auslastung ${formatPercent(gpu.usagePercent)}`,
+            gpu.memoryTotalBytes !== null
+              ? `VRAM ${formatBytes(gpu.memoryTotalBytes)}`
+              : 'VRAM nicht verfügbar',
+            gpu.temperatureC !== null
+              ? `${gpu.temperatureC.toFixed(1)} °C`
+              : 'Temperatur nicht verfügbar',
+            gpu.source === 'none' ? null : `Quelle ${GPU_SOURCE[gpu.source]}`,
           ]
-            .filter(Boolean)
+            .filter((part): part is string => part !== null)
             .join(' · '),
         );
 
@@ -472,14 +521,19 @@ function renderSensors(snapshot: MonitorSnapshot): void {
         left.appendChild(meta);
 
         const right = el('div', 'sensor-row__value');
-        const bar = el('div', 'bar');
-        bar.style.width = '72px';
-        const fill = el('i');
-        fill.style.width = `${clamp(gpu.usagePercent)}%`;
-        fill.style.background = 'linear-gradient(90deg, var(--iris), var(--ice))';
-        bar.appendChild(fill);
-        right.appendChild(bar);
-        right.appendChild(el('span', undefined, formatPercent(gpu.usagePercent)));
+
+        if (gpu.usagePercent === null) {
+          right.appendChild(el('span', undefined, '–'));
+        } else {
+          const bar = el('div', 'bar');
+          bar.style.width = '72px';
+          const fill = el('i');
+          fill.style.width = `${clamp(gpu.usagePercent)}%`;
+          fill.style.background = 'linear-gradient(90deg, var(--iris), var(--ice))';
+          bar.appendChild(fill);
+          right.appendChild(bar);
+          right.appendChild(el('span', undefined, formatPercent(gpu.usagePercent)));
+        }
 
         row.appendChild(left);
         row.appendChild(right);

@@ -52,10 +52,11 @@ interface AgentVolume {
 
 interface AgentGpu {
   name?: string;
-  usage?: number;
+  usage?: number | null;
   memoryTotal?: number | null;
   memoryUsed?: number | null;
   temp?: number | null;
+  source?: string;
 }
 
 interface AgentTemperature {
@@ -150,6 +151,25 @@ if ($disp -and ($disp.Name -match 'Intel|UHD|Iris|Radeon\\(TM\\) Graphics|Vega [
   $gpuMaxW = 28.0
 }
 
+# nvidia-smi als Rueckfallebene: liefert auch dann Werte, wenn die
+# GPU-Performance-Counter deaktiviert sind oder der Treiber keine
+# Temperaturen ueber WMI bereitstellt.
+$smiPath = $null
+try {
+  foreach ($candidate in @(
+    (Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'),
+    (Join-Path $env:ProgramFiles 'NVIDIA Corporation\NVSMI\nvidia-smi.exe')
+  )) {
+    if (Test-Path $candidate) { $smiPath = $candidate; break }
+  }
+} catch { }
+if (-not $smiPath) {
+  $smiCmd = Get-Command -Name 'nvidia-smi.exe', 'nvidia-smi' -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($smiCmd) { $smiPath = $smiCmd.Source }
+}
+$smiTick = 0
+$smiFails = 0
+
 while ($true) {
   $p = [ordered]@{
     ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -232,34 +252,117 @@ while ($true) {
     $p.net = @{ rx = $rx; tx = $tx; speed = $speed; count = $count }
   } catch { }
 
+  $gpus = @()
+  $hasEngineCounter = $false
   try {
-    $gpus = @()
     foreach ($vc in @(Get-CimInstance Win32_VideoController)) {
       if ($vc.Name -match 'Basic Display|Remote') { continue }
       $vram = $null
       if ($vc.AdapterRAM -and [double]$vc.AdapterRAM -gt 0) { $vram = [double]$vc.AdapterRAM }
       $gpus += @{
         name = [string]$vc.Name
-        usage = 0.0
+        usage = $null
         memoryTotal = $vram
         memoryUsed = $null
         temp = $null
+        source = 'none'
       }
     }
+
     $sum3d = 0.0
-    $dedicated = 0.0
     foreach ($engine in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine)) {
+      $hasEngineCounter = $true
       if ($engine.Name -match 'engtype_3D') { $sum3d += [double]$engine.UtilizationPercentage }
     }
+
+    $dedicated = 0.0
     foreach ($memRow in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory)) {
       $dedicated = [Math]::Max($dedicated, [double]$memRow.DedicatedUsage)
     }
-    if ($gpus.Count -gt 0) {
+
+    if ($gpus.Count -gt 0 -and $hasEngineCounter) {
       $gpus[0].usage = [Math]::Min(100.0, $sum3d)
+      $gpus[0].source = 'perf'
       if ($dedicated -gt 0) { $gpus[0].memoryUsed = $dedicated }
     }
     $p.gpus = $gpus
   } catch { }
+
+  # Fallback nur, wenn Counter fehlen, keine GPU erkannt wurde oder
+  # mindestens eine Temperatur fehlt. Hoechstens alle vier Runden neu fragen.
+  $smiTick++
+  $smiNeeded = $false
+  if ($gpus.Count -eq 0) { $smiNeeded = $true }
+  elseif (-not $hasEngineCounter) { $smiNeeded = $true }
+  elseif (@($gpus | Where-Object { $_.temp -eq $null }).Count -gt 0) { $smiNeeded = $true }
+
+  if ($smiPath -and $smiNeeded -and ($smiTick -eq 1 -or ($smiTick % 4) -eq 0)) {
+    try {
+      $smiLines = @(& $smiPath '--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu' '--format=csv,noheader,nounits' 2>$null)
+      $smiOk = $false
+      $smiPos = 0
+
+      foreach ($line in $smiLines) {
+        $parts = @($line -split ',')
+        if ($parts.Count -lt 5) { continue }
+
+        $smiName = ([string]$parts[0]).Trim()
+        $smiUsage = ([string]$parts[1]).Trim()
+        $smiUsed = ([string]$parts[2]).Trim()
+        $smiTotal = ([string]$parts[3]).Trim()
+        $smiTemp = ([string]$parts[4]).Trim()
+
+        $target = $gpus | Where-Object { $_.name -eq $smiName } | Select-Object -First 1
+        if (-not $target) { $target = $gpus | Where-Object { $_.name -match 'NVIDIA' } | Select-Object -First 1 }
+        if (-not $target -and $smiPos -lt $gpus.Count) { $target = $gpus[$smiPos] }
+
+        if (-not $target) {
+          $target = @{ name = $smiName; usage = $null; memoryTotal = $null; memoryUsed = $null; temp = $null; source = 'nvidia-smi' }
+          $gpus += $target
+        }
+
+        $provided = $false
+        if (-not $hasEngineCounter -and $smiUsage -notmatch 'N/A') {
+          $target.usage = [Math]::Min(100.0, [double]$smiUsage)
+          $provided = $true
+        }
+        # nvidia-smi kennt den echten VRAM; Win32_VideoController meldet bei
+        # grossen Karten oft nur 4 GB. Deshalb hat nvidia-smi Vorrang.
+        if ($smiUsed -notmatch 'N/A') {
+          $target.memoryUsed = [double]$smiUsed * 1MB
+          $provided = $true
+        }
+        if ($smiTotal -notmatch 'N/A') {
+          $target.memoryTotal = [double]$smiTotal * 1MB
+          $provided = $true
+        }
+        if ($target.temp -eq $null -and $smiTemp -notmatch 'N/A') {
+          $target.temp = [double]$smiTemp
+          $provided = $true
+        }
+
+        if ($provided) {
+          if ($target.source -eq 'perf') { $target.source = 'mixed' }
+          elseif ($target.source -eq 'none') { $target.source = 'nvidia-smi' }
+        }
+
+        $smiOk = $true
+        $smiPos++
+      }
+
+      if ($smiOk) {
+        $smiFails = 0
+        $p.gpus = $gpus
+      } else {
+        $smiFails++
+      }
+    } catch {
+      $smiFails++
+    }
+
+    # Kein NVIDIA-Werkzeug vorhanden? Dann nicht jede Runde erneut starten.
+    if ($smiFails -ge 3) { $smiPath = $null }
+  }
 
   try {
     $temps = @()
@@ -784,13 +887,22 @@ export class TelemetryService {
       })
       .filter((disk) => disk.totalBytes > 0);
 
-    const gpus: MonitorGpu[] = (payload?.gpus ?? []).map((gpu) => ({
-      name: String(gpu.name ?? 'GPU'),
-      usagePercent: clamp(num(gpu.usage)),
-      memoryUsedBytes: nullableNum(gpu.memoryUsed),
-      memoryTotalBytes: nullableNum(gpu.memoryTotal),
-      temperatureC: nullableNum(gpu.temp),
-    }));
+    const gpus: MonitorGpu[] = (payload?.gpus ?? []).map((gpu) => {
+      const usage = nullableNum(gpu.usage);
+      const source = String(gpu.source ?? '');
+
+      return {
+        name: String(gpu.name ?? 'GPU'),
+        usagePercent: usage === null ? null : clamp(usage),
+        memoryUsedBytes: nullableNum(gpu.memoryUsed),
+        memoryTotalBytes: nullableNum(gpu.memoryTotal),
+        temperatureC: nullableNum(gpu.temp),
+        source:
+          source === 'perf' || source === 'nvidia-smi' || source === 'mixed'
+            ? source
+            : 'none',
+      };
+    });
 
     const temperatures: MonitorTemperature[] = (payload?.temps ?? [])
       .map((sensor) => ({
@@ -820,7 +932,19 @@ export class TelemetryService {
     const notes: string[] = [];
     if (!IS_WINDOWS) notes.push('Live-Sensoren stehen nur unter Windows zur Verfuegung.');
     else if (!payload) notes.push('Sensor-Agent nicht erreichbar – reduzierte Messung aktiv.');
-    if (temperatures.length === 0) notes.push('Kein Temperatur-Sensor gefunden (ACPI / OpenHardwareMonitor).');
+    if (temperatures.length === 0) {
+      notes.push('Temperatur nicht verfuegbar: kein ACPI-, Hardware- oder nvidia-smi-Sensor.');
+    }
+    if (gpus.length === 0) {
+      notes.push('GPU-Daten nicht verfuegbar: kein Performance-Counter und kein nvidia-smi.');
+    } else {
+      if (gpus.every((gpu) => gpu.temperatureC === null)) {
+        notes.push('GPU-Temperatur nicht verfuegbar: der Treiber meldet keinen Sensor.');
+      }
+      if (gpus.some((gpu) => gpu.source === 'nvidia-smi' || gpu.source === 'mixed')) {
+        notes.push('GPU-Werte stammen ganz oder teilweise aus nvidia-smi.');
+      }
+    }
     if (power.estimated) notes.push('Watt-Werte sind aus Auslastung und TDP geschaetzt.');
 
     return {

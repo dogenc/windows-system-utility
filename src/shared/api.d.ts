@@ -109,10 +109,13 @@ interface MonitorCpu {
 
 interface MonitorGpu {
   name: string;
-  usagePercent: number;
+  /** null = kein Zaehler und kein nvidia-smi-Wert verfuegbar. */
+  usagePercent: number | null;
   memoryUsedBytes: number | null;
   memoryTotalBytes: number | null;
   temperatureC: number | null;
+  /** Woher die Werte kommen. 'none' = nur der Name ist bekannt. */
+  source: 'perf' | 'nvidia-smi' | 'mixed' | 'none';
 }
 
 interface MonitorMemory {

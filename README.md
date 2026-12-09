@@ -33,7 +33,7 @@ Unter Windows läuft ein einzelner, dauerhafter PowerShell-Agent. Er liest die
 Performance-Counter im 1,5-Sekunden-Takt und liefert eine JSON-Zeile pro Messung:
 
 - **CPU** – Gesamtauslastung, jeder Kern einzeln, Modell, Kerne, Threads, Takt
-- **GPU** – Auslastung, VRAM, Temperatur (sofern der Treiber sie meldet)
+- **GPU** – Auslastung, VRAM, Temperatur. Fehlen die Performance-Counter oder die Temperatursensoren, liefert `nvidia-smi` die Werte. Die App zeigt die Quelle an.
 - **Arbeitsspeicher** – belegt, frei, Auslagerungsdatei
 - **Datenträger** – Kapazität je Laufwerk, Lesen/Schreiben pro Sekunde, Aktivität
 - **Netzwerk** – Empfangen/Senden pro Sekunde, Link-Geschwindigkeit
@@ -45,6 +45,10 @@ Performance-Counter im 1,5-Sekunden-Takt und liefert eine JSON-Zeile pro Messung
 Fällt der Agent aus (Richtlinie, fehlende WMI-Klasse), misst der Main-Prozess
 weiter über Node.js. Die Oberfläche bleibt bedienbar und markiert die
 Einschränkung.
+
+Fehlt ein einzelner Wert (GPU-Auslastung, VRAM, Temperatur), zeigt die App
+„nicht verfügbar“ statt einer Null. So ist ein fehlender Sensor nicht von
+einer echten Null zu unterscheiden.
 
 Watt-Werte sind eine Schätzung aus Auslastung und TDP. Liegt ein
 Batterie-Sensor vor, wird dessen gemessene Entladeleistung verwendet.
