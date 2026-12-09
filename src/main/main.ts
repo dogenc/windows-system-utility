@@ -672,7 +672,7 @@ async function readSystemInfo(): Promise<SystemInfo> {
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
 
-/* Live-Telemetrie (NEXUS Monitor). Eine Instanz fuer die gesamte Laufzeit. */
+/* Live-Telemetrie (WSU Monitor). Eine Instanz fuer die gesamte Laufzeit. */
 const telemetry = new TelemetryService();
 let telemetryUnsubscribe: (() => void) | null = null;
 
@@ -722,7 +722,7 @@ function createSplash(): void {
     skipTaskbar: true,
     alwaysOnTop: true,
     center: true,
-    title: 'SystemUtilitybyDGKN@Labs',
+    title: 'WSU System Utility by DGKN@Labs',
     icon: windowIcon(),
     webPreferences: {
       // Der Splash braucht weder Node noch eine Bruecke – er ist reines Markup.
@@ -769,7 +769,7 @@ function createWindow(): void {
     minHeight: 700,
     show: false,
     backgroundColor: '#05070e',
-    title: 'SystemUtilitybyDGKN@Labs',
+    title: 'WSU System Utility by DGKN@Labs',
     icon: windowIcon(),
     autoHideMenuBar: true,
     webPreferences: {
@@ -941,7 +941,7 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.systemInfo, (): Promise<SystemInfo> => readSystemInfo());
 
-  /* ---------------------- NEXUS Monitor ---------------------- */
+  /* ---------------------- WSU Monitor ---------------------- */
 
   ipcMain.handle(IPC.monitorSubscribe, (): MonitorSnapshot | null => {
     telemetry.start();

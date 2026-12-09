@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <defs>
-    <linearGradient id="face" x1="0.04" y1="0.02" x2="0.96" y2="1">
-      <stop offset="0"    stop-color="#6BFFDD"/>
-      <stop offset="0.42" stop-color="#4FD4FF"/>
-      <stop offset="1"    stop-color="#8E7BFF"/>
+    <linearGradient id="face" x1="0.02" y1="0" x2="0.98" y2="1">
+      <stop offset="0"    stop-color="#7CFFE0"/>
+      <stop offset="0.4"  stop-color="#46D8FF"/>
+      <stop offset="1"    stop-color="#A87BFF"/>
     </linearGradient>
   </defs>
 
-  <rect x="4" y="4" width="248" height="248" rx="68" fill="url(#face)"/>
-  <text x="128" y="166" text-anchor="middle"
+  <rect x="4" y="4" width="248" height="248" rx="66" fill="url(#face)"/>
+  <text x="128" y="158" text-anchor="middle"
         font-family="'Segoe UI', system-ui, sans-serif"
-        font-size="124" font-weight="800" letter-spacing="-8"
-        fill="#04150F">DG</text>
+        font-size="92" font-weight="800" letter-spacing="-6"
+        fill="#04150F">WSU</text>
 </svg>

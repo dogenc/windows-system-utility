@@ -16,7 +16,7 @@ export const IPC = {
 
   systemInfo: 'system:info',
 
-  /* NEXUS Monitor (Live-Telemetrie) */
+  /* WSU Monitor (Live-Telemetrie) */
   monitorSubscribe: 'monitor:subscribe',
   monitorUnsubscribe: 'monitor:unsubscribe',
   monitorSnapshot: 'monitor:snapshot',

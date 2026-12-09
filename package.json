@@ -2,7 +2,7 @@
   "name": "system-utility-by-dgkn-labs",
   "productName": "SystemUtilitybyDGKN@Labs",
   "version": "1.1.0",
-  "description": "NEXUS System Utility – Live-Telemetrie, Temp-Cleaner, Energie-Rechner und Path-Locator fuer Windows",
+  "description": "WSU by DGKN@Labs – Live-Telemetrie, Temp-Cleaner, Energie-Rechner und Path-Locator fuer Windows",
   "author": "DGKN@Labs",
   "license": "MIT",
   "main": "dist/main/main.js",

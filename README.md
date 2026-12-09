@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/icon.png" alt="DGKN System Utility Logo" width="128" height="128" />
+  <img src="assets/icon.png" alt="WSU Logo" width="128" height="128" />
 </p>
 
-<h1 align="center">NEXUS System Utility by DGKN</h1>
+<h1 align="center">WSU by DGKN@Labs</h1>
 
 <p align="center">
-  <strong>Windows-Telemetrie, Bereinigung und Entwicklerpfade in einer App &ndash; Electron + TypeScript</strong>
+  <strong>Windows System Utility &ndash; Telemetrie, Bereinigung und Entwicklerpfade in einer App</strong>
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@
 | Modul | Beschreibung |
 | --- | --- |
 | **Übersicht** | Live-Kacheln für CPU, GPU, Arbeitsspeicher und Systemlaufwerk mit Ring-Anzeige und 90-Sekunden-Verlauf. |
-| **NEXUS Monitor** | Task-Manager mit Live-Werten, Per-Core-Auslastung, Temperaturen, Grafikkarten, Programmen und Diensten. |
+| **WSU Monitor** | Task-Manager mit Live-Werten, Per-Core-Auslastung, Temperaturen, Grafikkarten, Programmen und Diensten. |
 | **Energie & Netzwerk** | Verbrauch in Watt, Sitzungsbilanz, Kostenrechner für Strompreis und Nutzungsdauer, Download-/Upload-Volumen. |
 | **Temp-Cleaner** | Bereinigt Windows-Temp, User-Temp, Caches und Shader mit einem Klick. Zeigt vorher Dateizahl und Größe. |
 | **Path-Locator** | Listet Entwickler- und Systempfade mit Existenz-Check. Öffnen, Aufdecken oder Kopieren per Knopfdruck. |
@@ -31,7 +31,7 @@
 
 <p align="center">
   <img src="assets/screenshot-dashboard.png" alt="Übersicht mit Live-Telemetrie" width="49%" />
-  <img src="assets/screenshot-monitor.png" alt="NEXUS Monitor mit CPU, GPU und Sensoren" width="49%" />
+  <img src="assets/screenshot-monitor.png" alt="WSU Monitor mit CPU, GPU und Sensoren" width="49%" />
 </p>
 
 <p align="center">
@@ -44,7 +44,7 @@
   <img src="assets/screenshot-paths.png" alt="Path-Locator mit System- und Entwicklerpfaden" width="49%" />
 </p>
 
-### NEXUS Monitor
+### WSU Monitor
 
 Unter Windows läuft ein einzelner, dauerhafter PowerShell-Agent. Er liest die
 Performance-Counter im 1,5-Sekunden-Takt und liefert eine JSON-Zeile pro Messung:

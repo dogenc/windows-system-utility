@@ -1,5 +1,5 @@
 /**
- * NEXUS Monitor – Live-Telemetrie fuer CPU, GPU, Arbeitsspeicher,
+ * WSU Monitor – Live-Telemetrie fuer CPU, GPU, Arbeitsspeicher,
  * Datentraeger, Netzwerk, Temperaturen und Leistungsaufnahme.
  *
  * Aufbau:

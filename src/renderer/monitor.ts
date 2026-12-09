@@ -1,5 +1,5 @@
 /**
- * NEXUS Monitor – alles, was das System gerade tut.
+ * WSU Monitor – alles, was das System gerade tut.
  *
  * Diese Datei rendert die Kennzahlen in der Uebersicht, die Live-Karten im
  * Monitor und die Tabellen fuer Programme und Dienste. Sie laeuft vollstaendig
