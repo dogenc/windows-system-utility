@@ -30,6 +30,10 @@
 ## Screenshots
 
 <p align="center">
+  <img src="assets/screenshot-splash-v2.png" alt="Startbildschirm (Splashscreen)" width="49%" />
+</p>
+
+<p align="center">
   <img src="assets/screenshot-dashboard-v2.png" alt="Übersicht mit Live-Telemetrie" width="49%" />
   <img src="assets/screenshot-monitor-v2.png" alt="WSU Monitor mit CPU, GPU und Sensoren" width="49%" />
 </p>
