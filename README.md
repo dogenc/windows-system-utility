@@ -30,18 +30,18 @@
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshot-dashboard.png?v=2" alt="Übersicht mit Live-Telemetrie" width="49%" />
-  <img src="assets/screenshot-monitor.png?v=2" alt="WSU Monitor mit CPU, GPU und Sensoren" width="49%" />
+  <img src="assets/screenshot-dashboard-v2.png" alt="Übersicht mit Live-Telemetrie" width="49%" />
+  <img src="assets/screenshot-monitor-v2.png" alt="WSU Monitor mit CPU, GPU und Sensoren" width="49%" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshot-processes.png?v=2" alt="Programme mit CPU- und Speicherverbrauch" width="49%" />
-  <img src="assets/screenshot-energy.png?v=2" alt="Energie- und Netzwerkrechner" width="49%" />
+  <img src="assets/screenshot-processes-v2.png" alt="Programme mit CPU- und Speicherverbrauch" width="49%" />
+  <img src="assets/screenshot-energy-v2.png" alt="Energie- und Netzwerkrechner" width="49%" />
 </p>
 
 <p align="center">
-  <img src="assets/screenshot-cleaner.png?v=2" alt="Temp-Cleaner mit Größe pro Ziel" width="49%" />
-  <img src="assets/screenshot-paths.png?v=2" alt="Path-Locator mit System- und Entwicklerpfaden" width="49%" />
+  <img src="assets/screenshot-cleaner-v2.png" alt="Temp-Cleaner mit Größe pro Ziel" width="49%" />
+  <img src="assets/screenshot-paths-v2.png" alt="Path-Locator mit System- und Entwicklerpfaden" width="49%" />
 </p>
 
 ### WSU Monitor
