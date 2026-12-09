@@ -1,6 +1,6 @@
 {
   "name": "system-utility-by-dgkn-labs",
-  "productName": "SystemUtilitybyDGKN@Labs",
+  "productName": "WSU by DGKN@Labs",
   "version": "1.1.0",
   "description": "WSU by DGKN@Labs – Live-Telemetrie, Temp-Cleaner, Energie-Rechner und Path-Locator fuer Windows",
   "author": "DGKN@Labs",
@@ -27,7 +27,7 @@
   },
   "build": {
     "appId": "com.dgkn.labs.systemutility",
-    "productName": "SystemUtilitybyDGKN@Labs",
+    "productName": "WSU by DGKN@Labs",
     "copyright": "Copyright © DGKN@Labs",
     "directories": {
       "output": "release",
@@ -53,7 +53,7 @@
     "compression": "maximum",
     "win": {
       "icon": "assets/icon.ico",
-      "executableName": "SystemUtilitybyDGKN",
+      "executableName": "WSUbyDGKN",
       "target": [
         {
           "target": "nsis",
@@ -75,15 +75,15 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "SystemUtility by DGKN",
-      "uninstallDisplayName": "SystemUtilitybyDGKN@Labs",
-      "artifactName": "SystemUtilitybyDGKN-Labs-Setup-${version}.${ext}",
+      "shortcutName": "WSU by DGKN@Labs",
+      "uninstallDisplayName": "WSU by DGKN@Labs",
+      "artifactName": "WSU-by-DGKN-Labs-Setup-${version}.${ext}",
       "installerIcon": "assets/icon.ico",
       "uninstallerIcon": "assets/icon.ico",
       "installerHeaderIcon": "assets/icon.ico"
     },
     "portable": {
-      "artifactName": "SystemUtilitybyDGKN-Labs-Portable-${version}.${ext}"
+      "artifactName": "WSU-by-DGKN-Labs-Portable-${version}.${ext}"
     }
   }
 }

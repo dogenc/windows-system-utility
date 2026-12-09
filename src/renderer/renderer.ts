@@ -1,5 +1,5 @@
 /**
- * SystemUtilitybyDGKN@Labs – Renderer (Shell)
+ * WSU by DGKN@Labs – Renderer (Shell)
  *
  * Laeuft ohne Node.js-Zugriff (contextIsolation + sandbox + strikte CSP).
  * Der einzige Weg nach draussen ist `window.dgkn` aus dem Preload-Skript.

@@ -1,5 +1,5 @@
 /**
- * SystemUtilitybyDGKN@Labs – Main-Prozess
+ * WSU by DGKN@Labs – Main-Prozess
  *
  * Der Main-Prozess ist der EINZIGE Ort, an dem `fs`, `path`, `shell` und
  * `child_process` laufen. Der Renderer bekommt niemals ein Node-Modul,
@@ -33,6 +33,10 @@ import {
 const execFileAsync = promisify(execFile);
 const IS_DEV = process.argv.includes('--dev');
 const IS_WINDOWS = process.platform === 'win32';
+
+// Name fuer Taskleiste, Startmenue und Benutzerdaten. Im gepackten Build
+// kommt er aus productName; hier gilt er auch im Entwicklungsmodus.
+app.setName('WSU by DGKN@Labs');
 
 /* ------------------------------------------------------------------ *
  * 1. Pfad-Aufloesung
@@ -722,7 +726,7 @@ function createSplash(): void {
     skipTaskbar: true,
     alwaysOnTop: true,
     center: true,
-    title: 'WSU System Utility by DGKN@Labs',
+    title: 'WSU by DGKN@Labs',
     icon: windowIcon(),
     webPreferences: {
       // Der Splash braucht weder Node noch eine Bruecke – er ist reines Markup.
@@ -769,7 +773,7 @@ function createWindow(): void {
     minHeight: 700,
     show: false,
     backgroundColor: '#05070e',
-    title: 'WSU System Utility by DGKN@Labs',
+    title: 'WSU by DGKN@Labs',
     icon: windowIcon(),
     autoHideMenuBar: true,
     webPreferences: {

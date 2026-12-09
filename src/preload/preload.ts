@@ -1,5 +1,5 @@
 /**
- * SystemUtilitybyDGKN@Labs – Preload / ContextBridge
+ * WSU by DGKN@Labs – Preload / ContextBridge
  *
  * Diese Datei ist die einzige Bruecke zwischen Node.js und dem Frontend.
  *
