@@ -27,6 +27,23 @@
 | **Temp-Cleaner** | Bereinigt Windows-Temp, User-Temp, Caches und Shader mit einem Klick. Zeigt vorher Dateizahl und Größe. |
 | **Path-Locator** | Listet Entwickler- und Systempfade mit Existenz-Check. Öffnen, Aufdecken oder Kopieren per Knopfdruck. |
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshot-dashboard.png" alt="Übersicht mit Live-Telemetrie" width="49%" />
+  <img src="assets/screenshot-monitor.png" alt="NEXUS Monitor mit CPU, GPU und Sensoren" width="49%" />
+</p>
+
+<p align="center">
+  <img src="assets/screenshot-processes.png" alt="Programme mit CPU- und Speicherverbrauch" width="49%" />
+  <img src="assets/screenshot-energy.png" alt="Energie- und Netzwerkrechner" width="49%" />
+</p>
+
+<p align="center">
+  <img src="assets/screenshot-cleaner.png" alt="Temp-Cleaner mit Größe pro Ziel" width="49%" />
+  <img src="assets/screenshot-paths.png" alt="Path-Locator mit System- und Entwicklerpfaden" width="49%" />
+</p>
+
 ### NEXUS Monitor
 
 Unter Windows läuft ein einzelner, dauerhafter PowerShell-Agent. Er liest die
@@ -48,7 +65,8 @@ Einschränkung.
 
 Fehlt ein einzelner Wert (GPU-Auslastung, VRAM, Temperatur), zeigt die App
 „nicht verfügbar“ statt einer Null. So ist ein fehlender Sensor nicht von
-einer echten Null zu unterscheiden.
+einer echten Null zu unterscheiden. Im Verlauf bleibt die Stelle leer: Die
+Linie bekommt eine Lücke statt eines Absturzes auf null.
 
 Watt-Werte sind eine Schätzung aus Auslastung und TDP. Liegt ein
 Batterie-Sensor vor, wird dessen gemessene Entladeleistung verwendet.
@@ -101,7 +119,7 @@ npm start
 
 ```
 system-utility-by-dgkn/
-├── assets/                 Logo, ICO und PNG
+├── assets/                 Logo, ICO, PNG und Screenshots
 ├── scripts/                Icon-Renderer, Asset-Kopie, Clean
 ├── src/
 │   ├── main/
