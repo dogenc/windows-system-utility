@@ -17,111 +17,756 @@
   </head>
 
   <body>
+    <div class="ambient" aria-hidden="true">
+      <span class="ambient__glow ambient__glow--mint"></span>
+      <span class="ambient__glow ambient__glow--iris"></span>
+      <span class="ambient__grid"></span>
+    </div>
+
     <header class="topbar">
       <div class="brand">
-        <div class="brand__mark" aria-hidden="true">DG</div>
+        <div class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 256 256" width="100%" height="100%">
+            <defs>
+              <linearGradient id="brandFace" x1="0.04" y1="0.02" x2="0.96" y2="1">
+                <stop offset="0" stop-color="#6BFFDD" />
+                <stop offset="0.42" stop-color="#4FD4FF" />
+                <stop offset="1" stop-color="#8E7BFF" />
+              </linearGradient>
+              <linearGradient id="brandSheen" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffffff" stop-opacity="0.35" />
+                <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="256" height="256" rx="70" fill="url(#brandFace)" />
+            <rect x="0" y="0" width="256" height="256" rx="70" fill="url(#brandSheen)" />
+            <text
+              x="128"
+              y="160"
+              text-anchor="middle"
+              font-family="Segoe UI, system-ui, sans-serif"
+              font-size="112"
+              font-weight="800"
+              letter-spacing="-6"
+              fill="#04150F"
+            >
+              DG
+            </text>
+          </svg>
+        </div>
         <div class="brand__text">
-          <h1>SystemUtility<span class="brand__accent">byDGKN@Labs</span></h1>
+          <h1>NEXUS<span>System Utility</span></h1>
           <p id="system-line" class="brand__sub">System wird gelesen …</p>
         </div>
       </div>
 
+      <div class="telemetry" aria-label="Live-Kennzahlen">
+        <div class="chip">
+          <span class="chip__dot chip__dot--mint"></span>
+          <span class="chip__label">CPU</span>
+          <span class="chip__value" id="stat-cpu">–</span>
+        </div>
+        <div class="chip">
+          <span class="chip__dot chip__dot--ice"></span>
+          <span class="chip__label">RAM</span>
+          <span class="chip__value" id="stat-ram">–</span>
+        </div>
+        <div class="chip">
+          <span class="chip__dot chip__dot--iris"></span>
+          <span class="chip__label">GPU</span>
+          <span class="chip__value" id="stat-gpu">–</span>
+        </div>
+        <div class="chip">
+          <span class="chip__dot chip__dot--amber"></span>
+          <span class="chip__label">WATT</span>
+          <span class="chip__value" id="stat-power">–</span>
+        </div>
+        <div class="chip chip--wide">
+          <span class="chip__dot chip__dot--rose"></span>
+          <span class="chip__label">NETZ</span>
+          <span class="chip__value" id="stat-net">–</span>
+        </div>
+      </div>
+
       <div class="topbar__right">
+        <span id="live-pill" class="live"><i></i>LIVE</span>
         <span id="elevation-badge" class="badge badge--muted">Rechte: unbekannt</span>
         <button id="btn-refresh" class="btn btn--ghost" type="button">Neu einlesen</button>
       </div>
     </header>
 
-    <main class="layout">
-      <!-- ============================ Cache & Temp-Cleaner ============================ -->
-      <section class="panel" aria-labelledby="cleaner-title">
-        <div class="panel__head">
-          <div class="panel__titlegroup">
-            <h2 id="cleaner-title">Cache &amp; Temp-Cleaner</h2>
-            <span class="info-wrap">
-              <button
-                class="info-btn"
-                type="button"
-                aria-label="Info zum Temp-Cleaner"
-                aria-expanded="false"
-                data-info="Temporaere Dateien von Anwendungen. Das Loeschen ist unbedenklich, aktive Dateien werden automatisch uebersprungen. Gescannt wird nur innerhalb fest einprogrammierter Ordner – die App kann per Konstruktion nichts ausserhalb dieser Liste anfassen."
-              >
-                i
-              </button>
-            </span>
-          </div>
+    <div class="shell">
+      <nav class="rail" aria-label="Hauptnavigation">
+        <span class="rail__caption">Module</span>
 
-          <div class="panel__actions">
-            <label class="field" for="age-filter">
-              Nur aelter als
-              <select id="age-filter">
-                <option value="0" selected>alle Dateien</option>
-                <option value="1">1 Stunde</option>
-                <option value="24">24 Stunden</option>
-                <option value="168">7 Tage</option>
-                <option value="720">30 Tage</option>
-              </select>
-            </label>
-            <button id="btn-scan" class="btn btn--ghost" type="button">Groesse berechnen</button>
-            <button id="btn-clean" class="btn btn--danger" type="button" disabled>Bereinigen</button>
-          </div>
+        <button class="rail__item is-active" type="button" data-view="dashboard" aria-current="page" title="Übersicht" aria-label="Übersicht">
+          <span class="rail__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+              <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
+              <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
+              <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+            </svg>
+          </span>
+          <span class="rail__text">Übersicht</span>
+        </button>
+
+        <button class="rail__item" type="button" data-view="monitor" title="NEXUS Monitor" aria-label="NEXUS Monitor">
+          <span class="rail__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M2.5 12h4l2.5-7 4 14 2.5-7h6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="rail__text">NEXUS Monitor</span>
+          <span class="rail__badge">NEU</span>
+        </button>
+
+        <button class="rail__item" type="button" data-view="energy" title="Energie und Netzwerk" aria-label="Energie und Netzwerk">
+          <span class="rail__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="rail__text">Energie &amp; Netz</span>
+        </button>
+
+        <button class="rail__item" type="button" data-view="cleaner" title="Cleaner" aria-label="Cleaner">
+          <span class="rail__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="m7 17 10-10M8.5 4.5 9 6l1.5.5L9 7l-.5 1.5L8 7l-1.5-.5L8 6l.5-1.5ZM17.5 14l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5.5-1.5Z" stroke-linejoin="round" />
+              <path d="m5.5 21 5-5 2 2-5 5h-2v-2Z" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="rail__text">Cleaner</span>
+        </button>
+
+        <button class="rail__item" type="button" data-view="paths" title="Pfade" aria-label="Pfade">
+          <span class="rail__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2a2 2 0 0 1 1.5.7l1 1.3h7.3A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9Z" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="rail__text">Pfade</span>
+        </button>
+
+        <div class="rail__foot">
+          <span class="rail__core">NEXUS&nbsp;Core</span>
+          <span class="rail__version" id="rail-version">v1.1</span>
         </div>
+      </nav>
 
-        <div class="summary">
-          <div class="summary__value" id="total-size">–</div>
-          <div class="summary__meta">
-            <span id="total-meta">Noch nicht gescannt</span>
-            <div class="progress" id="progress" hidden>
-              <div class="progress__bar"></div>
+      <main class="layout">
+        <!-- ============================ Übersicht ============================ -->
+        <section class="view is-active" data-view-panel="dashboard">
+          <div class="view__head">
+            <div>
+              <h2>Übersicht</h2>
+              <p>Live-Telemetrie deines Systems. Alle Werte werden lokal gelesen.</p>
             </div>
-            <span class="progress__label" id="progress-label"></span>
+            <span class="pill pill--live"><i></i><span id="dash-mode">Agent startet …</span></span>
           </div>
-        </div>
 
-        <ul class="target-list" id="target-list">
-          <li class="placeholder">Ziele werden geladen …</li>
-        </ul>
+          <div class="metrics">
+            <article class="metric metric--mint">
+              <div class="metric__head">
+                <span class="metric__label"><i class="dot dot--mint"></i>Prozessor</span>
+                <span class="metric__tag" id="dash-cpu-tag">–</span>
+              </div>
+              <div class="ring ring--mint" id="dash-cpu-ring">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                  <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                </svg>
+                <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+              </div>
+              <div class="spark-mount" id="dash-cpu-spark"></div>
+              <p class="metric__sub" id="dash-cpu-sub">wartet auf Messwerte</p>
+            </article>
 
-        <details class="log" id="log-box" hidden>
-          <summary>Uebersprungene Dateien <span class="log__count" id="log-count">0</span></summary>
-          <pre class="log__body" id="log-body"></pre>
-        </details>
-      </section>
+            <article class="metric metric--iris">
+              <div class="metric__head">
+                <span class="metric__label"><i class="dot dot--iris"></i>Grafik</span>
+                <span class="metric__tag" id="dash-gpu-tag">–</span>
+              </div>
+              <div class="ring ring--iris" id="dash-gpu-ring">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                  <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                </svg>
+                <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+              </div>
+              <div class="spark-mount" id="dash-gpu-spark"></div>
+              <p class="metric__sub" id="dash-gpu-sub">wartet auf Messwerte</p>
+            </article>
 
-      <!-- ============================ Path-Locator ============================ -->
-      <section class="panel" aria-labelledby="locator-title">
-        <div class="panel__head">
-          <div class="panel__titlegroup">
-            <h2 id="locator-title">Path-Locator</h2>
-            <span class="info-wrap">
-              <button
-                class="info-btn"
-                type="button"
-                aria-label="Info zum Path-Locator"
-                aria-expanded="false"
-                data-info="Direktsprung zu System- und Entwicklerpfaden. 'Oeffnen' zeigt den Ordner im Explorer, 'Zeigen' markiert den Eintrag darin. Dateien werden nie direkt gestartet – es oeffnet sich immer nur der umgebende Ordner."
-              >
-                i
-              </button>
-            </span>
+            <article class="metric metric--ice">
+              <div class="metric__head">
+                <span class="metric__label"><i class="dot dot--ice"></i>Arbeitsspeicher</span>
+                <span class="metric__tag" id="dash-ram-tag">–</span>
+              </div>
+              <div class="ring ring--ice" id="dash-ram-ring">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                  <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                </svg>
+                <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+              </div>
+              <div class="spark-mount" id="dash-ram-spark"></div>
+              <p class="metric__sub" id="dash-ram-sub">wartet auf Messwerte</p>
+            </article>
+
+            <article class="metric metric--amber">
+              <div class="metric__head">
+                <span class="metric__label"><i class="dot dot--amber"></i>Systemlaufwerk</span>
+                <span class="metric__tag" id="dash-disk-tag">–</span>
+              </div>
+              <div class="ring ring--amber" id="dash-disk-ring">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                  <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                </svg>
+                <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+              </div>
+              <div class="spark-mount" id="dash-disk-spark"></div>
+              <p class="metric__sub" id="dash-disk-sub">wartet auf Messwerte</p>
+            </article>
           </div>
-          <div class="panel__actions">
-            <input
-              id="path-filter"
-              class="input"
-              type="search"
-              placeholder="Pfade filtern …"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </div>
-        </div>
 
-        <div class="path-grid" id="path-grid">
-          <p class="placeholder">Pfade werden geladen …</p>
-        </div>
-      </section>
-    </main>
+          <div class="grid grid--2">
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Leistungsaufnahme</h3>
+                  <span class="panel__hint" id="dash-power-source">–</span>
+                </div>
+                <button class="link-btn" type="button" data-goto="energy">Rechner öffnen</button>
+              </div>
+              <div class="power-hero">
+                <div class="power-hero__value"><span id="dash-power">–</span><small>W</small></div>
+                <div class="power-hero__meta">
+                  <strong id="dash-power-note">–</strong>
+                  <span id="dash-power-session">Sitzung: –</span>
+                </div>
+              </div>
+              <div class="bars">
+                <div class="bar-row"><span>CPU</span><div class="bar"><i id="dash-bar-cpu"></i></div><b id="dash-bar-cpu-val">–</b></div>
+                <div class="bar-row"><span>GPU</span><div class="bar"><i id="dash-bar-gpu"></i></div><b id="dash-bar-gpu-val">–</b></div>
+                <div class="bar-row"><span>System</span><div class="bar"><i id="dash-bar-other"></i></div><b id="dash-bar-other-val">–</b></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Netzwerk</h3>
+                  <span class="panel__hint" id="dash-net-link">–</span>
+                </div>
+                <button class="link-btn" type="button" data-goto="energy">Volumen</button>
+              </div>
+              <div class="net-duo">
+                <div class="net-item net-item--down">
+                  <span class="net-item__label">↓ Download</span>
+                  <strong id="dash-net-down">–</strong>
+                </div>
+                <div class="net-item net-item--up">
+                  <span class="net-item__label">↑ Upload</span>
+                  <strong id="dash-net-up">–</strong>
+                </div>
+              </div>
+              <div class="spark-mount spark-mount--tall" id="dash-net-spark"></div>
+              <p class="metric__sub" id="dash-net-total">Sitzung: –</p>
+            </section>
+          </div>
+
+          <div class="grid grid--2">
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Top-Prozesse</h3>
+                  <span class="panel__hint" id="dash-process-total">–</span>
+                </div>
+                <button class="link-btn" type="button" data-goto="monitor">Alle anzeigen</button>
+              </div>
+              <ul class="mini-list" id="dash-process-list">
+                <li class="placeholder">Prozesse werden gelesen …</li>
+              </ul>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Speicher freigeben</h3>
+                  <span class="panel__hint" id="dash-clean-meta">Noch nicht gescannt</span>
+                </div>
+                <button class="link-btn" type="button" data-goto="cleaner">Cleaner</button>
+              </div>
+              <div class="power-hero power-hero--compact">
+                <div class="power-hero__value"><span id="dash-clean-size">–</span></div>
+                <div class="power-hero__meta">
+                  <strong>bereinigbar</strong>
+                  <span>Temp, Caches und Shader</span>
+                </div>
+              </div>
+              <div class="row-actions">
+                <button id="dash-clean-scan" class="btn" type="button">Größe berechnen</button>
+                <button id="dash-clean-open" class="btn btn--ghost" type="button">Bereinigung öffnen</button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ============================ NEXUS Monitor ============================ -->
+        <section class="view" data-view-panel="monitor">
+          <div class="view__head">
+            <div>
+              <h2>NEXUS Monitor</h2>
+              <p>CPU, GPU, Sensoren, Programme und Dienste – ein Ort für alles.</p>
+            </div>
+            <div class="view__actions">
+              <button id="btn-open-taskmgr" class="btn btn--ghost btn--mini" type="button">Task-Manager</button>
+              <button id="btn-open-resmon" class="btn btn--ghost btn--mini" type="button">Ressourcenmonitor</button>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Monitor-Bereiche">
+            <button class="tab is-active" type="button" role="tab" data-mon-tab="live" aria-selected="true">Live</button>
+            <button class="tab" type="button" role="tab" data-mon-tab="processes" aria-selected="false">Programme</button>
+            <button class="tab" type="button" role="tab" data-mon-tab="services" aria-selected="false">Dienste</button>
+            <button class="tab" type="button" role="tab" data-mon-tab="sensors" aria-selected="false">Sensoren</button>
+          </div>
+
+          <div class="tabpane is-active" data-mon-pane="live">
+            <div class="live-grid">
+              <article class="panel panel--dense">
+                <div class="panel__head">
+                  <div class="panel__title">
+                    <h3>CPU</h3>
+                    <span class="panel__hint" id="mon-cpu-model">–</span>
+                  </div>
+                  <span class="badge badge--muted" id="mon-cpu-tag">–</span>
+                </div>
+                <div class="live-split">
+                  <div class="ring ring--lg ring--mint" id="mon-cpu-ring">
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                      <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                      <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                    </svg>
+                    <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+                  </div>
+                  <div class="cores" id="mon-cores"></div>
+                </div>
+                <div class="spark-mount" id="mon-cpu-spark"></div>
+              </article>
+
+              <article class="panel panel--dense">
+                <div class="panel__head">
+                  <div class="panel__title">
+                    <h3>GPU</h3>
+                    <span class="panel__hint" id="mon-gpu-name">–</span>
+                  </div>
+                  <span class="badge badge--muted" id="mon-gpu-temp">–</span>
+                </div>
+                <div class="live-split">
+                  <div class="ring ring--lg ring--iris" id="mon-gpu-ring">
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                      <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                      <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                    </svg>
+                    <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+                  </div>
+                  <div class="mini-stats">
+                    <div><span>VRAM belegt</span><strong id="mon-gpu-vram">–</strong></div>
+                    <div><span>VRAM gesamt</span><strong id="mon-gpu-vram-total">–</strong></div>
+                  </div>
+                </div>
+                <div class="spark-mount" id="mon-gpu-spark"></div>
+              </article>
+
+              <article class="panel panel--dense">
+                <div class="panel__head">
+                  <div class="panel__title">
+                    <h3>Arbeitsspeicher</h3>
+                    <span class="panel__hint" id="mon-ram-detail">–</span>
+                  </div>
+                </div>
+                <div class="live-split">
+                  <div class="ring ring--lg ring--ice" id="mon-ram-ring">
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                      <circle class="ring__track" cx="50" cy="50" r="42" pathLength="100" />
+                      <circle class="ring__progress" cx="50" cy="50" r="42" pathLength="100" />
+                    </svg>
+                    <div class="ring__center"><strong class="ring__value">–</strong><span>%</span></div>
+                  </div>
+                  <div class="mini-stats">
+                    <div><span>Belegt</span><strong id="mon-ram-used">–</strong></div>
+                    <div><span>Auslagerung</span><strong id="mon-ram-swap">–</strong></div>
+                  </div>
+                </div>
+                <div class="spark-mount" id="mon-ram-spark"></div>
+              </article>
+
+              <article class="panel panel--dense">
+                <div class="panel__head">
+                  <div class="panel__title">
+                    <h3>Datenträger</h3>
+                    <span class="panel__hint" id="mon-disk-hint">–</span>
+                  </div>
+                </div>
+                <div class="io-row">
+                  <div class="io"><span class="io__label">Lesen</span><strong id="mon-disk-read">–</strong></div>
+                  <div class="io"><span class="io__label">Schreiben</span><strong id="mon-disk-write">–</strong></div>
+                  <div class="io"><span class="io__label">Aktivität</span><strong id="mon-disk-active">–</strong></div>
+                </div>
+                <div class="spark-mount" id="mon-disk-spark"></div>
+              </article>
+
+              <article class="panel panel--dense">
+                <div class="panel__head">
+                  <div class="panel__title">
+                    <h3>Netzwerk</h3>
+                    <span class="panel__hint" id="mon-net-link">–</span>
+                  </div>
+                </div>
+                <div class="io-row">
+                  <div class="io"><span class="io__label">↓ Empfangen</span><strong id="mon-net-in">–</strong></div>
+                  <div class="io"><span class="io__label">↑ Senden</span><strong id="mon-net-out">–</strong></div>
+                </div>
+                <div class="spark-mount" id="mon-net-spark"></div>
+              </article>
+
+              <article class="panel panel--dense">
+                <div class="panel__head">
+                  <div class="panel__title">
+                    <h3>Temperaturen</h3>
+                    <span class="panel__hint" id="mon-temp-hint">–</span>
+                  </div>
+                </div>
+                <div class="temp-strip" id="mon-temps">
+                  <p class="placeholder">Keine Sensoren gemeldet.</p>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="tabpane" data-mon-pane="processes">
+            <section class="panel panel--dense">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Programme</h3>
+                  <span class="panel__hint" id="proc-count">–</span>
+                </div>
+                <div class="panel__actions">
+                  <input id="proc-search" class="input" type="search" placeholder="Prozess filtern …" autocomplete="off" spellcheck="false" />
+                  <select id="proc-sort" class="select" aria-label="Sortierung">
+                    <option value="cpu">Nach CPU</option>
+                    <option value="memory">Nach Arbeitsspeicher</option>
+                    <option value="name">Nach Name</option>
+                    <option value="pid">Nach PID</option>
+                  </select>
+                  <button id="proc-refresh" class="btn btn--ghost btn--mini" type="button">Aktualisieren</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Prozess</th>
+                      <th scope="col" class="num">PID</th>
+                      <th scope="col" class="num">CPU</th>
+                      <th scope="col" class="num">Arbeitsspeicher</th>
+                      <th scope="col" class="num">Threads</th>
+                      <th scope="col" class="num">Aktion</th>
+                    </tr>
+                  </thead>
+                  <tbody id="proc-tbody">
+                    <tr><td colspan="6" class="placeholder">Prozesse werden gelesen …</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <div class="tabpane" data-mon-pane="services">
+            <section class="panel panel--dense">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Dienste</h3>
+                  <span class="panel__hint" id="svc-count">–</span>
+                </div>
+                <div class="panel__actions">
+                  <input id="svc-search" class="input" type="search" placeholder="Dienst filtern …" autocomplete="off" spellcheck="false" />
+                  <select id="svc-filter" class="select" aria-label="Status filtern">
+                    <option value="all">Alle</option>
+                    <option value="running">Nur laufend</option>
+                    <option value="stopped">Nur gestoppt</option>
+                  </select>
+                  <button id="svc-refresh" class="btn btn--ghost btn--mini" type="button">Aktualisieren</button>
+                  <button id="btn-open-services" class="btn btn--ghost btn--mini" type="button">Dienste-Verwaltung</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Dienst</th>
+                      <th scope="col">Interner Name</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Starttyp</th>
+                      <th scope="col" class="num">PID</th>
+                    </tr>
+                  </thead>
+                  <tbody id="svc-tbody">
+                    <tr><td colspan="5" class="placeholder">Dienste werden gelesen …</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <div class="tabpane" data-mon-pane="sensors">
+            <div class="grid grid--2">
+              <section class="panel">
+                <div class="panel__head">
+                  <div class="panel__title"><h3>Thermische Sensoren</h3></div>
+                </div>
+                <div class="sensor-grid" id="sensor-temps">
+                  <p class="placeholder">Keine Sensoren gemeldet.</p>
+                </div>
+                <p class="note" id="sensor-temp-note"></p>
+              </section>
+
+              <section class="panel">
+                <div class="panel__head">
+                  <div class="panel__title"><h3>Grafikadapter</h3></div>
+                </div>
+                <div class="sensor-list" id="sensor-gpu">
+                  <p class="placeholder">Keine Daten.</p>
+                </div>
+              </section>
+            </div>
+
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title"><h3>Datenträger</h3></div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Laufwerk</th>
+                      <th scope="col">Name</th>
+                      <th scope="col" class="num">Belegt</th>
+                      <th scope="col" class="num">Frei</th>
+                      <th scope="col" class="num">Gesamt</th>
+                      <th scope="col" class="bar-cell">Auslastung</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sensor-disks">
+                    <tr><td colspan="6" class="placeholder">Keine Daten.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <p class="note" id="sensor-note"></p>
+          </div>
+        </section>
+
+        <!-- ============================ Energie & Netzwerk ============================ -->
+        <section class="view" data-view-panel="energy">
+          <div class="view__head">
+            <div>
+              <h2>Energie &amp; Netzwerk</h2>
+              <p>Verbrauch in Watt, Sitzungsbilanz, Kostenrechner und Datenvolumen.</p>
+            </div>
+            <span class="pill" id="en-source-pill">–</span>
+          </div>
+
+          <div class="grid grid--2">
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Aktuelle Leistung</h3>
+                  <span class="panel__hint" id="en-source">–</span>
+                </div>
+              </div>
+              <div class="power-hero power-hero--big">
+                <div class="power-hero__value"><span id="en-watts">–</span><small>Watt</small></div>
+              </div>
+              <div class="spark-mount spark-mount--tall" id="en-power-spark"></div>
+              <div class="bars">
+                <div class="bar-row"><span>CPU</span><div class="bar"><i id="en-bar-cpu"></i></div><b id="en-bar-cpu-val">–</b></div>
+                <div class="bar-row"><span>GPU</span><div class="bar"><i id="en-bar-gpu"></i></div><b id="en-bar-gpu-val">–</b></div>
+                <div class="bar-row"><span>System</span><div class="bar"><i id="en-bar-other"></i></div><b id="en-bar-other-val">–</b></div>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title"><h3>Sitzung</h3></div>
+                <span class="panel__hint" id="en-duration">–</span>
+              </div>
+              <div class="stat-grid">
+                <div class="stat"><span>Verbrauch</span><strong id="en-session">–</strong></div>
+                <div class="stat"><span>Durchschnitt</span><strong id="en-avg">–</strong></div>
+                <div class="stat"><span>Spitzenlast</span><strong id="en-peak">–</strong></div>
+                <div class="stat"><span>Kosten Sitzung</span><strong id="en-cost-session">–</strong></div>
+                <div class="stat"><span>Akku</span><strong id="en-battery">–</strong></div>
+                <div class="stat"><span>Sensor</span><strong id="en-sensor">–</strong></div>
+              </div>
+            </section>
+          </div>
+
+          <div class="grid grid--2">
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Kostenrechner</h3>
+                  <span class="panel__hint">Strompreis und Nutzungsdauer</span>
+                </div>
+              </div>
+              <div class="calc-fields">
+                <label class="field" for="en-price"><span>Preis pro kWh (€)</span><input id="en-price" class="input" type="number" min="0" step="0.01" inputmode="decimal" /></label>
+                <label class="field" for="en-hours"><span>Nutzung pro Tag (h)</span><input id="en-hours" class="input" type="number" min="0" max="24" step="0.5" inputmode="decimal" /></label>
+              </div>
+              <div class="stat-grid">
+                <div class="stat"><span>Pro Tag</span><strong id="en-cost-day">–</strong></div>
+                <div class="stat"><span>Pro Monat</span><strong id="en-cost-month">–</strong></div>
+                <div class="stat"><span>Pro Jahr</span><strong id="en-cost-year">–</strong></div>
+                <div class="stat"><span>Dauerlast 24 h</span><strong id="en-cost-24">–</strong></div>
+              </div>
+              <p class="note">Basis ist der aktuelle Messwert. Netzteilverluste sind nicht enthalten.</p>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head">
+                <div class="panel__title">
+                  <h3>Netzwerk</h3>
+                  <span class="panel__hint" id="en-link">–</span>
+                </div>
+              </div>
+              <div class="net-duo net-duo--big">
+                <div class="net-item net-item--down">
+                  <span class="net-item__label">↓ Download</span>
+                  <strong id="en-down-rate">–</strong>
+                  <small id="en-down-total">0 B in dieser Sitzung</small>
+                </div>
+                <div class="net-item net-item--up">
+                  <span class="net-item__label">↑ Upload</span>
+                  <strong id="en-up-rate">–</strong>
+                  <small id="en-up-total">0 B in dieser Sitzung</small>
+                </div>
+              </div>
+              <div class="spark-mount" id="en-net-spark"></div>
+              <p class="note">Volumen wird ab dem Start der Live-Messung aufsummiert. Die Anzeige aktualisiert sich jede Sekunde.</p>
+            </section>
+          </div>
+        </section>
+
+        <!-- ============================ Cleaner ============================ -->
+        <section class="view" data-view-panel="cleaner">
+          <div class="view__head">
+            <div>
+              <h2>Cache &amp; Temp-Cleaner</h2>
+              <p>Nur fest registrierte Ordner. Dateien laufender Programme werden übersprungen.</p>
+            </div>
+            <span class="badge badge--muted" id="cleaner-selection">0 ausgewählt</span>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head">
+              <div class="panel__title">
+                <h3>Bereinigungsziele</h3>
+                <span class="info-wrap">
+                  <button
+                    class="info-btn"
+                    type="button"
+                    aria-label="Info zum Temp-Cleaner"
+                    aria-expanded="false"
+                    data-info="Temporäre Dateien von Anwendungen. Das Löschen ist unbedenklich, aktive Dateien werden automatisch übersprungen. Gescannt wird nur innerhalb fest einprogrammierter Ordner – die App kann per Konstruktion nichts außerhalb dieser Liste anfassen."
+                  >
+                    i
+                  </button>
+                </span>
+              </div>
+
+              <div class="panel__actions">
+                <label class="field" for="age-filter">
+                  <span>Nur älter als</span>
+                  <select id="age-filter" class="select">
+                    <option value="0" selected>alle Dateien</option>
+                    <option value="1">1 Stunde</option>
+                    <option value="24">24 Stunden</option>
+                    <option value="168">7 Tage</option>
+                    <option value="720">30 Tage</option>
+                  </select>
+                </label>
+                <button id="btn-select-all" class="btn btn--ghost" type="button">Alle auswählen</button>
+                <button id="btn-scan" class="btn btn--ghost" type="button">Größe berechnen</button>
+                <button id="btn-clean" class="btn btn--danger" type="button" disabled>Bereinigen</button>
+              </div>
+            </div>
+
+            <div class="summary">
+              <div class="summary__value" id="total-size">–</div>
+              <div class="summary__meta">
+                <span id="total-meta">Noch nicht gescannt</span>
+                <div class="progress" id="progress" hidden>
+                  <div class="progress__bar"></div>
+                </div>
+                <span class="progress__label" id="progress-label"></span>
+              </div>
+            </div>
+
+            <ul class="target-list" id="target-list">
+              <li class="placeholder">Ziele werden geladen …</li>
+            </ul>
+
+            <details class="log" id="log-box" hidden>
+              <summary>Übersprungene Dateien <span class="log__count" id="log-count">0</span></summary>
+              <pre class="log__body" id="log-body"></pre>
+            </details>
+          </section>
+        </section>
+
+        <!-- ============================ Pfade ============================ -->
+        <section class="view" data-view-panel="paths">
+          <div class="view__head">
+            <div>
+              <h2>Path-Locator</h2>
+              <p>Direktsprung zu System- und Entwicklerpfaden. Dateien werden nie direkt gestartet.</p>
+            </div>
+            <span class="badge badge--muted" id="path-count">–</span>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head">
+              <div class="panel__title">
+                <h3>Registrierte Pfade</h3>
+                <span class="info-wrap">
+                  <button
+                    class="info-btn"
+                    type="button"
+                    aria-label="Info zum Path-Locator"
+                    aria-expanded="false"
+                    data-info="Direktsprung zu System- und Entwicklerpfaden. 'Öffnen' zeigt den Ordner im Explorer, 'Zeigen' markiert den Eintrag darin. Dateien werden nie direkt gestartet – es öffnet sich immer nur der umgebende Ordner."
+                  >
+                    i
+                  </button>
+                </span>
+              </div>
+              <div class="panel__actions">
+                <input id="path-filter" class="input" type="search" placeholder="Pfade filtern …" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+
+            <div class="path-grid" id="path-grid">
+              <p class="placeholder">Pfade werden geladen …</p>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
 
     <footer class="statusbar">
       <span id="status">Bereit.</span>

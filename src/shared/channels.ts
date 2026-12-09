@@ -16,6 +16,15 @@ export const IPC = {
 
   systemInfo: 'system:info',
 
+  /* NEXUS Monitor (Live-Telemetrie) */
+  monitorSubscribe: 'monitor:subscribe',
+  monitorUnsubscribe: 'monitor:unsubscribe',
+  monitorSnapshot: 'monitor:snapshot',
+  monitorProcesses: 'monitor:processes',
+  monitorServices: 'monitor:services',
+  monitorKillProcess: 'monitor:kill-process',
+  monitorOpenTool: 'monitor:open-tool',
+
   /** Main -> Renderer (Push) */
   progress: 'op:progress',
 } as const;

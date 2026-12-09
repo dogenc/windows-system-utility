@@ -22,6 +22,13 @@ import * as path from 'node:path';
 import { promisify } from 'node:util';
 
 import { IPC } from '../shared/channels';
+import {
+  TelemetryService,
+  killProcess,
+  openSystemTool,
+  readProcesses,
+  readServices,
+} from './monitor';
 
 const execFileAsync = promisify(execFile);
 const IS_DEV = process.argv.includes('--dev');
@@ -89,6 +96,28 @@ const CLEAN_TARGETS: readonly TargetDefinition[] = [
       'Speicherabbilder abgestuerzter Programme. Nur loeschen, wenn du gerade ' +
       'keinen Absturz analysierst – die Dateien werden schnell sehr gross.',
     recommended: true,
+    requiresAdmin: false,
+  },
+  {
+    id: 'd3d-cache',
+    label: 'DirectX Shader-Cache',
+    path: path.join(LOCAL_APPDATA, 'D3DSCache'),
+    info:
+      'Kompilierte Shader-Bloecke fuer DirectX-Spiele und -Anwendungen. ' +
+      'Der Cache wird beim naechsten Start automatisch neu aufgebaut, der ' +
+      'erste Start eines Spiels kann dadurch kurz laenger dauern.',
+    recommended: false,
+    requiresAdmin: false,
+  },
+  {
+    id: 'wer-reports',
+    label: 'Windows-Fehlerberichte (WER)',
+    path: path.join(LOCAL_APPDATA, 'Microsoft', 'Windows', 'WER'),
+    info:
+      'Gespeicherte Absturz- und Problemberichte der Windows-Fehlerberichterstattung. ' +
+      'Loeschen ist unbedenklich; nur wenn du einen konkreten Fehler analysieren ' +
+      'willst, behalte die Dateien.',
+    recommended: false,
     requiresAdmin: false,
   },
   {
@@ -643,6 +672,10 @@ async function readSystemInfo(): Promise<SystemInfo> {
 let mainWindow: BrowserWindow | null = null;
 let splashWindow: BrowserWindow | null = null;
 
+/* Live-Telemetrie (NEXUS Monitor). Eine Instanz fuer die gesamte Laufzeit. */
+const telemetry = new TelemetryService();
+let telemetryUnsubscribe: (() => void) | null = null;
+
 /** Mindestanzeigedauer, damit der Splash bei schnellem Start nicht aufblitzt. */
 const SPLASH_MIN_MS = 1100;
 /** Notbremse: Splash verschwindet auch, wenn das Hauptfenster haengt. */
@@ -675,8 +708,8 @@ function windowIcon(): string | undefined {
 
 function createSplash(): void {
   splashWindow = new BrowserWindow({
-    width: 440,
-    height: 262,
+    width: 470,
+    height: 306,
     show: false,
     frame: false,
     transparent: true,
@@ -730,12 +763,12 @@ function revealMainWindow(): void {
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 940,
-    minHeight: 640,
+    width: 1340,
+    height: 900,
+    minWidth: 1080,
+    minHeight: 700,
     show: false,
-    backgroundColor: '#0e1116',
+    backgroundColor: '#05070e',
     title: 'SystemUtilitybyDGKN@Labs',
     icon: windowIcon(),
     autoHideMenuBar: true,
@@ -749,6 +782,16 @@ function createWindow(): void {
     },
   });
 
+  // Messwerte gehen gebuendelt an genau dieses Fenster. Der Renderer kann die
+  // Messung per IPC starten, aber niemals selbst Sensoren auslesen.
+  if (!telemetryUnsubscribe) {
+    telemetryUnsubscribe = telemetry.subscribe((snapshot) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC.monitorSnapshot, snapshot);
+      }
+    });
+  }
+
   mainWindow.once('ready-to-show', revealMainWindow);
   void mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
 
@@ -759,6 +802,9 @@ function createWindow(): void {
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
 
   mainWindow.on('closed', () => {
+    telemetryUnsubscribe?.();
+    telemetryUnsubscribe = null;
+    telemetry.stop();
     mainWindow = null;
   });
 }
@@ -894,6 +940,36 @@ function registerIpc(): void {
   });
 
   ipcMain.handle(IPC.systemInfo, (): Promise<SystemInfo> => readSystemInfo());
+
+  /* ---------------------- NEXUS Monitor ---------------------- */
+
+  ipcMain.handle(IPC.monitorSubscribe, (): MonitorSnapshot | null => {
+    telemetry.start();
+    return telemetry.current();
+  });
+
+  ipcMain.handle(IPC.monitorUnsubscribe, (): void => {
+    telemetry.stop();
+  });
+
+  ipcMain.handle(IPC.monitorProcesses, (): Promise<MonitorProcessList> => readProcesses());
+
+  ipcMain.handle(IPC.monitorServices, (): Promise<MonitorServiceList> => readServices());
+
+  ipcMain.handle(IPC.monitorKillProcess, async (_event, rawPid: unknown, rawName: unknown): Promise<OperationOk> => {
+    const pid = Number(rawPid);
+    const name = typeof rawName === 'string' ? rawName : '';
+    if (!Number.isInteger(pid)) return { ok: false, error: 'Ungueltige Prozess-ID.' };
+    return killProcess(pid, name);
+  });
+
+  ipcMain.handle(IPC.monitorOpenTool, async (_event, rawTool: unknown): Promise<OperationOk> => {
+    const tool = String(rawTool);
+    if (tool !== 'taskmanager' && tool !== 'resourcemonitor' && tool !== 'services') {
+      return { ok: false, error: 'Unbekanntes Werkzeug.' };
+    }
+    return openSystemTool(tool);
+  });
 }
 
 /** Kleine Helfer-Formatierung fuer den nativen Dialog. */
@@ -936,6 +1012,10 @@ if (!app.requestSingleInstanceLock()) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
+  });
+
+  app.on('before-quit', () => {
+    telemetry.stop();
   });
 
   app.on('window-all-closed', () => {

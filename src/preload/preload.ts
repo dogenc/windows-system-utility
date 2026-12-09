@@ -33,6 +33,13 @@ const CH = {
   locatorReveal: 'locator:reveal',
   locatorCopy: 'locator:copy',
   systemInfo: 'system:info',
+  monitorSubscribe: 'monitor:subscribe',
+  monitorUnsubscribe: 'monitor:unsubscribe',
+  monitorSnapshot: 'monitor:snapshot',
+  monitorProcesses: 'monitor:processes',
+  monitorServices: 'monitor:services',
+  monitorKillProcess: 'monitor:kill-process',
+  monitorOpenTool: 'monitor:open-tool',
   progress: 'op:progress',
 } satisfies Record<string, IpcChannel>;
 
@@ -71,9 +78,32 @@ const api: DgknApi = {
     info: () => ipcRenderer.invoke(CH.systemInfo),
   },
 
+  monitor: {
+    subscribe: (callback) => {
+      // Das IpcRendererEvent (enthaelt u. a. `sender`) wird bewusst
+      // NICHT an den Renderer weitergegeben.
+      const listener = (_event: unknown, payload: MonitorSnapshot): void => callback(payload);
+      ipcRenderer.on(CH.monitorSnapshot, listener);
+      void ipcRenderer.invoke(CH.monitorSubscribe);
+      return () => {
+        ipcRenderer.removeListener(CH.monitorSnapshot, listener);
+        void ipcRenderer.invoke(CH.monitorUnsubscribe);
+      };
+    },
+
+    snapshot: () => ipcRenderer.invoke(CH.monitorSubscribe),
+
+    processes: () => ipcRenderer.invoke(CH.monitorProcesses),
+
+    services: () => ipcRenderer.invoke(CH.monitorServices),
+
+    killProcess: (pid, name) =>
+      ipcRenderer.invoke(CH.monitorKillProcess, Number(pid) || 0, String(name).slice(0, 120)),
+
+    openTool: (tool) => ipcRenderer.invoke(CH.monitorOpenTool, String(tool)),
+  },
+
   onProgress: (callback) => {
-    // Das IpcRendererEvent (enthaelt u. a. `sender`) wird bewusst
-    // NICHT an den Renderer weitergegeben.
     const listener = (_event: unknown, payload: ProgressEvent): void => callback(payload);
     ipcRenderer.on(CH.progress, listener);
     return () => ipcRenderer.removeListener(CH.progress, listener);

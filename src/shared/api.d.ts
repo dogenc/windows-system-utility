@@ -93,6 +93,137 @@ interface SystemInfo {
   driveError?: string;
 }
 
+/* ------------------------------------------------------------------ *
+ * NEXUS Monitor
+ * ------------------------------------------------------------------ */
+
+interface MonitorCpu {
+  /** Gesamtauslastung 0 - 100. */
+  usagePercent: number;
+  perCore: number[];
+  model: string;
+  cores: number;
+  logical: number;
+  maxClockMhz: number;
+}
+
+interface MonitorGpu {
+  name: string;
+  usagePercent: number;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  temperatureC: number | null;
+}
+
+interface MonitorMemory {
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  usagePercent: number;
+  swapTotalBytes: number;
+  swapUsedBytes: number;
+}
+
+interface MonitorDisk {
+  name: string;
+  label: string;
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  usagePercent: number;
+}
+
+interface MonitorDiskIo {
+  readBytesPerSec: number;
+  writeBytesPerSec: number;
+  activePercent: number;
+}
+
+interface MonitorNetwork {
+  receivedBytesPerSec: number;
+  sentBytesPerSec: number;
+  linkSpeedBytesPerSec: number;
+  activeInterfaces: number;
+}
+
+interface MonitorTemperature {
+  label: string;
+  celsius: number;
+  source: string;
+}
+
+interface MonitorPower {
+  watts: number;
+  cpuWatts: number;
+  gpuWatts: number;
+  otherWatts: number;
+  /** true = aus Auslastung und TDP geschaetzt, false = Hardware-Sensor. */
+  estimated: boolean;
+  source: string;
+  batteryPercent: number | null;
+  batteryCharging: boolean | null;
+}
+
+interface MonitorEnergy {
+  /** Verbrauchte Energie seit dem Start der Live-Messung in Wattstunden. */
+  sessionWh: number;
+  averageWatts: number;
+  peakWatts: number;
+  seconds: number;
+  startedAt: number;
+  /** Summierte Netzwerk-Bytes seit dem Start der Live-Messung. */
+  receivedTotalBytes: number;
+  sentTotalBytes: number;
+}
+
+interface MonitorSnapshot {
+  timestamp: number;
+  cpu: MonitorCpu;
+  gpus: MonitorGpu[];
+  memory: MonitorMemory;
+  disks: MonitorDisk[];
+  diskIo: MonitorDiskIo;
+  network: MonitorNetwork;
+  temperatures: MonitorTemperature[];
+  power: MonitorPower;
+  energy: MonitorEnergy;
+  uptimeSeconds: number;
+  /** 'windows' = echte Sensoren, 'fallback' = reduzierte Messung. */
+  sensorMode: 'windows' | 'fallback';
+  notes: string[];
+}
+
+interface MonitorProcess {
+  pid: number;
+  name: string;
+  cpuPercent: number;
+  memoryBytes: number;
+  threads: number;
+  handles: number;
+}
+
+interface MonitorProcessList {
+  processes: MonitorProcess[];
+  total: number;
+  sampledAt: number;
+  /** true, wenn die Liste nicht vollstaendig gelesen werden konnte. */
+  truncated: boolean;
+}
+
+interface MonitorService {
+  name: string;
+  displayName: string;
+  state: string;
+  startMode: string;
+  pid: number;
+}
+
+interface MonitorServiceList {
+  services: MonitorService[];
+  total: number;
+  sampledAt: number;
+}
+
 /** Fortschrittsmeldung vom Main- an den Renderer-Prozess. */
 interface ProgressEvent {
   id: string;
@@ -126,6 +257,18 @@ interface DgknApi {
   };
   system: {
     info(): Promise<SystemInfo>;
+  };
+  monitor: {
+    /** Startet die Live-Messung und registriert einen Listener. Liefert Abmeldefunktion. */
+    subscribe(callback: (snapshot: MonitorSnapshot) => void): () => void;
+    /** Startet die Messung (falls noetig) und liefert den letzten Stand. */
+    snapshot(): Promise<MonitorSnapshot | null>;
+    processes(): Promise<MonitorProcessList>;
+    services(): Promise<MonitorServiceList>;
+    /** Beendet einen Prozess nach nativer Bestaetigung. */
+    killProcess(pid: number, name: string): Promise<OperationOk>;
+    /** Oeffnet ein erlaubtes Windows-Werkzeug (Task-Manager, Resmon, Dienste). */
+    openTool(tool: 'taskmanager' | 'resourcemonitor' | 'services'): Promise<OperationOk>;
   };
   /** Registriert einen Fortschritts-Listener, liefert die Abmeldefunktion zurueck. */
   onProgress(callback: (event: ProgressEvent) => void): () => void;

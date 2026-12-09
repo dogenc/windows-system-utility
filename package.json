@@ -1,8 +1,8 @@
 {
   "name": "system-utility-by-dgkn-labs",
   "productName": "SystemUtilitybyDGKN@Labs",
-  "version": "1.0.0",
-  "description": "Windows System Utility – Temp-Cleaner und Path-Locator fuer Entwickler",
+  "version": "1.1.0",
+  "description": "NEXUS System Utility – Live-Telemetrie, Temp-Cleaner, Energie-Rechner und Path-Locator fuer Windows",
   "author": "DGKN@Labs",
   "license": "MIT",
   "main": "dist/main/main.js",
@@ -42,7 +42,11 @@
       {
         "from": "assets",
         "to": "assets",
-        "filter": ["icon.ico", "icon.png", "*.svg"]
+        "filter": [
+          "icon.ico",
+          "icon.png",
+          "*.svg"
+        ]
       }
     ],
     "asar": true,
@@ -51,8 +55,18 @@
       "icon": "assets/icon.ico",
       "executableName": "SystemUtilitybyDGKN",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {

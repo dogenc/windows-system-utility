@@ -1,5 +1,5 @@
 /**
- * SystemUtilitybyDGKN@Labs – Renderer
+ * SystemUtilitybyDGKN@Labs – Renderer (Shell)
  *
  * Laeuft ohne Node.js-Zugriff (contextIsolation + sandbox + strikte CSP).
  * Der einzige Weg nach draussen ist `window.dgkn` aus dem Preload-Skript.
@@ -8,96 +8,50 @@
  * innerHTML – so kann ein Pfadname niemals als Markup interpretiert werden.
  */
 
+import { initMonitor, monitorViewChanged } from './monitor.js';
+import { initPower, powerViewChanged } from './power.js';
+import {
+  byId,
+  el,
+  formatBytes,
+  formatCount,
+  pushSnapshot,
+  setActiveView,
+  setStatus,
+  setText,
+  type ViewName,
+} from './ui.js';
+
 const api = window.dgkn;
-
-/* ------------------------------------------------------------------ *
- * DOM-Helfer
- * ------------------------------------------------------------------ */
-
-function need<T extends HTMLElement>(id: string): T {
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`Element #${id} fehlt im DOM`);
-  return element as T;
-}
-
-interface ElementOptions {
-  className?: string;
-  text?: string;
-  attrs?: Record<string, string>;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  options: ElementOptions = {},
-  children: readonly Node[] = [],
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (options.className) node.className = options.className;
-  if (options.text !== undefined) node.textContent = options.text;
-  for (const [key, value] of Object.entries(options.attrs ?? {})) {
-    node.setAttribute(key, value);
-  }
-  for (const child of children) node.appendChild(child);
-  return node;
-}
-
-/** Erzeugt ein Info-Icon mit hinterlegtem Text (Anzeige uebernimmt der Popover-Handler). */
-function infoIcon(text: string, label: string): HTMLElement {
-  const button = el('button', {
-    className: 'info-btn',
-    text: 'i',
-    attrs: {
-      type: 'button',
-      'aria-label': label,
-      'aria-expanded': 'false',
-      'data-info': text,
-    },
-  });
-  return el('span', { className: 'info-wrap' }, [button]);
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-  const value = bytes / 1024 ** exponent;
-  const digits = exponent === 0 ? 0 : value >= 100 ? 0 : 1;
-  return `${value.toFixed(digits)} ${units[exponent] ?? 'B'}`;
-}
-
-function formatCount(value: number): string {
-  return value.toLocaleString('de-DE');
-}
 
 /* ------------------------------------------------------------------ *
  * Elemente
  * ------------------------------------------------------------------ */
 
 const ui = {
-  systemLine: need<HTMLParagraphElement>('system-line'),
-  elevation: need<HTMLSpanElement>('elevation-badge'),
-  refresh: need<HTMLButtonElement>('btn-refresh'),
+  ageFilter: byId<HTMLSelectElement>('age-filter'),
+  scan: byId<HTMLButtonElement>('btn-scan'),
+  clean: byId<HTMLButtonElement>('btn-clean'),
+  selectAll: byId<HTMLButtonElement>('btn-select-all'),
 
-  ageFilter: need<HTMLSelectElement>('age-filter'),
-  scan: need<HTMLButtonElement>('btn-scan'),
-  clean: need<HTMLButtonElement>('btn-clean'),
+  totalSize: byId<HTMLDivElement>('total-size'),
+  totalMeta: byId<HTMLSpanElement>('total-meta'),
+  progress: byId<HTMLDivElement>('progress'),
+  progressLabel: byId<HTMLSpanElement>('progress-label'),
 
-  totalSize: need<HTMLDivElement>('total-size'),
-  totalMeta: need<HTMLSpanElement>('total-meta'),
-  progress: need<HTMLDivElement>('progress'),
-  progressLabel: need<HTMLSpanElement>('progress-label'),
+  targetList: byId<HTMLUListElement>('target-list'),
+  logBox: byId<HTMLDetailsElement>('log-box'),
+  logCount: byId<HTMLSpanElement>('log-count'),
+  logBody: byId<HTMLPreElement>('log-body'),
 
-  targetList: need<HTMLUListElement>('target-list'),
-  logBox: need<HTMLDetailsElement>('log-box'),
-  logCount: need<HTMLSpanElement>('log-count'),
-  logBody: need<HTMLPreElement>('log-body'),
+  pathFilter: byId<HTMLInputElement>('path-filter'),
+  pathGrid: byId<HTMLDivElement>('path-grid'),
 
-  pathFilter: need<HTMLInputElement>('path-filter'),
-  pathGrid: need<HTMLDivElement>('path-grid'),
-
-  status: need<HTMLSpanElement>('status'),
-  versions: need<HTMLSpanElement>('versions'),
-  infoBox: need<HTMLDivElement>('info-box'),
+  refresh: byId<HTMLButtonElement>('btn-refresh'),
+  infoBox: byId<HTMLDivElement>('info-box'),
+  systemLine: byId<HTMLParagraphElement>('system-line'),
+  elevation: byId<HTMLSpanElement>('elevation-badge'),
+  versions: byId<HTMLSpanElement>('versions'),
 };
 
 /* ------------------------------------------------------------------ *
@@ -112,10 +66,9 @@ const state = {
   busy: false,
 };
 
-function setStatus(message: string, tone: 'normal' | 'ok' | 'error' = 'normal'): void {
-  ui.status.textContent = message;
-  ui.status.className = tone === 'ok' ? 'status--ok' : tone === 'error' ? 'status--error' : '';
-}
+/* ------------------------------------------------------------------ *
+ * Busy / Auswahl
+ * ------------------------------------------------------------------ */
 
 function setBusy(busy: boolean, label = ''): void {
   state.busy = busy;
@@ -123,14 +76,28 @@ function setBusy(busy: boolean, label = ''): void {
   ui.progressLabel.textContent = label;
   ui.refresh.disabled = busy;
   ui.scan.disabled = busy;
-  updateCleanButton();
+  byId<HTMLButtonElement>('dash-clean-scan').disabled = busy;
+  updateSelectionState();
 }
 
-function updateCleanButton(): void {
-  const selectable = [...state.selected].filter(
-    (id) => state.targets.find((t) => t.id === id)?.exists,
-  );
-  ui.clean.disabled = state.busy || selectable.length === 0;
+function selectableIds(): string[] {
+  return state.targets.filter((target) => target.exists).map((target) => target.id);
+}
+
+function selectedExistingIds(): string[] {
+  return state.targets
+    .filter((target) => state.selected.has(target.id) && target.exists)
+    .map((target) => target.id);
+}
+
+function updateSelectionState(): void {
+  const selected = selectedExistingIds();
+  ui.clean.disabled = state.busy || selected.length === 0;
+  setText('cleaner-selection', `${formatCount(selected.length)} ausgewählt`);
+
+  const all = selectableIds();
+  ui.selectAll.textContent =
+    all.length > 0 && selected.length === all.length ? 'Auswahl aufheben' : 'Alle auswählen';
 }
 
 /* ------------------------------------------------------------------ *
@@ -141,44 +108,47 @@ function renderTargets(): void {
   ui.targetList.replaceChildren();
 
   if (state.targets.length === 0) {
-    ui.targetList.appendChild(el('li', { className: 'placeholder', text: 'Keine Ziele gefunden.' }));
+    ui.targetList.appendChild(el('li', 'placeholder', 'Keine Ziele gefunden.'));
     return;
   }
 
   for (const target of state.targets) {
     const scan = state.scans.get(target.id);
 
-    const checkbox = el('input', {
-      attrs: { type: 'checkbox', 'aria-label': `${target.label} auswaehlen` },
-    });
+    const checkbox = el('input');
+    checkbox.type = 'checkbox';
+    checkbox.setAttribute('aria-label', `${target.label} auswählen`);
     checkbox.checked = state.selected.has(target.id);
     checkbox.disabled = !target.exists;
     checkbox.addEventListener('change', () => {
       if (checkbox.checked) state.selected.add(target.id);
       else state.selected.delete(target.id);
-      updateCleanButton();
+      updateSelectionState();
     });
 
-    const badges: Node[] = [];
-    if (target.requiresAdmin) {
-      badges.push(el('span', { className: 'badge badge--warn', text: 'Admin' }));
-    }
-    if (!target.exists) {
-      badges.push(el('span', { className: 'badge badge--missing', text: 'nicht vorhanden' }));
-    }
+    const label = el('div', 'target__label');
+    label.appendChild(el('span', undefined, target.label));
 
-    const label = el('div', { className: 'target__label' }, [
-      el('span', { text: target.label }),
-      infoIcon(target.info, `Info zu ${target.label}`),
-      ...badges,
-    ]);
+    const info = el('span', 'info-wrap');
+    const infoButton = el('button', 'info-btn', 'i');
+    infoButton.type = 'button';
+    infoButton.setAttribute('aria-label', `Info zu ${target.label}`);
+    infoButton.setAttribute('aria-expanded', 'false');
+    infoButton.dataset['info'] = target.info;
+    info.appendChild(infoButton);
+    label.appendChild(info);
 
-    const main = el('div', { className: 'target__main' }, [
-      label,
-      el('div', { className: 'target__path', text: target.path, attrs: { title: target.path } }),
-    ]);
+    if (target.requiresAdmin) label.appendChild(el('span', 'badge badge--warn', 'Admin'));
+    if (!target.exists) label.appendChild(el('span', 'badge badge--missing', 'nicht vorhanden'));
 
-    const size = el('div', { className: 'target__size' });
+    const main = el('div', 'target__main');
+    main.appendChild(label);
+
+    const pathLine = el('div', 'target__path', target.path);
+    pathLine.title = target.path;
+    main.appendChild(pathLine);
+
+    const size = el('div', 'target__size');
     if (!target.exists) {
       size.classList.add('target__size--empty');
       size.textContent = '–';
@@ -191,29 +161,31 @@ function renderTargets(): void {
       size.title = scan.error;
     } else {
       size.textContent = formatBytes(scan.bytes);
-      const detail = el('small', {
-        text:
-          `${formatCount(scan.files)} Dateien` +
-          (scan.unreadable > 0 ? ` · ${formatCount(scan.unreadable)} gesperrt` : ''),
-      });
-      size.appendChild(detail);
+      size.appendChild(
+        el(
+          'small',
+          undefined,
+          `${formatCount(scan.files)} Dateien${scan.unreadable > 0 ? ` · ${formatCount(scan.unreadable)} gesperrt` : ''}`,
+        ),
+      );
     }
 
-    const row = el(
-      'li',
-      { className: `target${target.exists ? '' : ' target--missing'}` },
-      [checkbox, main, size],
-    );
-
+    const row = el('li', `target${target.exists ? '' : ' target--missing'}`);
+    row.appendChild(checkbox);
+    row.appendChild(main);
+    row.appendChild(size);
     ui.targetList.appendChild(row);
   }
 }
 
 function renderTotals(): void {
   const scans = [...state.scans.values()];
+
   if (scans.length === 0) {
     ui.totalSize.textContent = '–';
     ui.totalMeta.textContent = 'Noch nicht gescannt';
+    setText('dash-clean-size', '–');
+    setText('dash-clean-meta', 'Noch nicht gescannt');
     return;
   }
 
@@ -224,7 +196,10 @@ function renderTotals(): void {
   ui.totalSize.textContent = formatBytes(bytes);
   ui.totalMeta.textContent =
     `${formatCount(files)} Dateien in ${scans.length} Ordner(n)` +
-    (locked > 0 ? ` · ${formatCount(locked)} Eintraege nicht lesbar` : '');
+    (locked > 0 ? ` · ${formatCount(locked)} Einträge nicht lesbar` : '');
+
+  setText('dash-clean-size', formatBytes(bytes));
+  setText('dash-clean-meta', `${formatCount(files)} Dateien bereit`);
 }
 
 async function loadTargets(): Promise<void> {
@@ -232,26 +207,23 @@ async function loadTargets(): Promise<void> {
 
   // Vorauswahl: empfohlene Ziele, die es auf diesem System auch gibt.
   state.selected = new Set(
-    state.targets.filter((t) => t.recommended && t.exists).map((t) => t.id),
+    state.targets.filter((target) => target.recommended && target.exists).map((target) => target.id),
   );
 
   renderTargets();
-  updateCleanButton();
-}
-
-function selectedExistingIds(): string[] {
-  return state.targets.filter((t) => state.selected.has(t.id) && t.exists).map((t) => t.id);
+  updateSelectionState();
 }
 
 async function runScan(ids?: string[]): Promise<void> {
-  const targetIds = ids ?? state.targets.filter((t) => t.exists).map((t) => t.id);
+  const targetIds = ids ?? state.targets.filter((target) => target.exists).map((target) => target.id);
+
   if (targetIds.length === 0) {
     setStatus('Keine vorhandenen Ordner zum Scannen.', 'error');
     return;
   }
 
   setBusy(true, 'Scanne …');
-  setStatus('Berechne Ordnergroessen …');
+  setStatus('Berechne Ordnergrößen …');
 
   try {
     const results = await api.cleaner.scan(targetIds);
@@ -268,7 +240,7 @@ async function runScan(ids?: string[]): Promise<void> {
 }
 
 function renderCleanLog(results: readonly CleanResult[]): void {
-  const totalSkipped = results.reduce((sum, r) => sum + r.skippedTotal, 0);
+  const totalSkipped = results.reduce((sum, result) => sum + result.skippedTotal, 0);
 
   if (totalSkipped === 0) {
     ui.logBox.hidden = true;
@@ -278,7 +250,7 @@ function renderCleanLog(results: readonly CleanResult[]): void {
   const lines: string[] = [];
   for (const result of results) {
     if (result.skippedTotal === 0) continue;
-    lines.push(`── ${result.path}  (${formatCount(result.skippedTotal)} uebersprungen)`);
+    lines.push(`── ${result.path}  (${formatCount(result.skippedTotal)} übersprungen)`);
     for (const entry of result.skipped) {
       lines.push(`   [${entry.code}] ${entry.path}\n        ${entry.reason}`);
     }
@@ -308,23 +280,23 @@ async function runClean(): Promise<void> {
   }
 
   setBusy(true, 'Bereinige …');
-  setStatus('Loesche temporaere Dateien …');
+  setStatus('Lösche temporäre Dateien …');
 
   try {
     const results = await api.cleaner.clean(ids, { minAgeHours });
 
-    const freed = results.reduce((sum, r) => sum + r.freedBytes, 0);
-    const files = results.reduce((sum, r) => sum + r.deletedFiles, 0);
-    const folders = results.reduce((sum, r) => sum + r.deletedFolders, 0);
-    const skipped = results.reduce((sum, r) => sum + r.skippedTotal, 0);
-    const kept = results.reduce((sum, r) => sum + r.keptByAge, 0);
+    const freed = results.reduce((sum, result) => sum + result.freedBytes, 0);
+    const files = results.reduce((sum, result) => sum + result.deletedFiles, 0);
+    const folders = results.reduce((sum, result) => sum + result.deletedFolders, 0);
+    const skipped = results.reduce((sum, result) => sum + result.skippedTotal, 0);
+    const kept = results.reduce((sum, result) => sum + result.keptByAge, 0);
 
     renderCleanLog(results);
 
     setStatus(
       `${formatBytes(freed)} freigegeben · ${formatCount(files)} Dateien, ` +
-        `${formatCount(folders)} Ordner geloescht` +
-        (skipped > 0 ? ` · ${formatCount(skipped)} uebersprungen` : '') +
+        `${formatCount(folders)} Ordner gelöscht` +
+        (skipped > 0 ? ` · ${formatCount(skipped)} übersprungen` : '') +
         (kept > 0 ? ` · ${formatCount(kept)} wegen Altersfilter behalten` : ''),
       'ok',
     );
@@ -343,41 +315,44 @@ async function runClean(): Promise<void> {
  * ------------------------------------------------------------------ */
 
 function buildPathCard(entry: LocatorPath): HTMLElement {
-  const head = el('div', { className: 'path-card__head' }, [
-    el('span', { className: 'path-card__label', text: entry.label }),
-    infoIcon(entry.info, `Info zu ${entry.label}`),
-    ...(entry.exists
-      ? entry.sensitive
-        ? [el('span', { className: 'badge badge--warn', text: 'sensibel' })]
-        : []
-      : [el('span', { className: 'badge badge--missing', text: 'nicht vorhanden' })]),
-  ]);
+  const head = el('div', 'path-card__head');
+  head.appendChild(el('span', 'path-card__label', entry.label));
 
-  const openButton = el('button', {
-    className: 'btn btn--mini',
-    text: entry.kind === 'file' ? 'Ordner oeffnen' : 'Oeffnen',
-    attrs: { type: 'button' },
-  });
+  const info = el('span', 'info-wrap');
+  const infoButton = el('button', 'info-btn', 'i');
+  infoButton.type = 'button';
+  infoButton.setAttribute('aria-label', `Info zu ${entry.label}`);
+  infoButton.setAttribute('aria-expanded', 'false');
+  infoButton.dataset['info'] = entry.info;
+  info.appendChild(infoButton);
+  head.appendChild(info);
+
+  if (!entry.exists) {
+    head.appendChild(el('span', 'badge badge--missing', 'nicht vorhanden'));
+  } else if (entry.sensitive) {
+    head.appendChild(el('span', 'badge badge--warn', 'sensibel'));
+  }
+
+  const openButton = el('button', 'btn btn--mini', entry.kind === 'file' ? 'Ordner öffnen' : 'Öffnen');
+  openButton.type = 'button';
   openButton.disabled = !entry.exists;
   openButton.addEventListener('click', () => void handleLocatorAction('open', entry, openButton));
 
-  const revealButton = el('button', {
-    className: 'btn btn--mini',
-    text: 'Im Explorer zeigen',
-    attrs: { type: 'button' },
-  });
+  const revealButton = el('button', 'btn btn--mini', 'Im Explorer zeigen');
+  revealButton.type = 'button';
   revealButton.disabled = !entry.exists;
-  revealButton.addEventListener(
-    'click',
-    () => void handleLocatorAction('reveal', entry, revealButton),
+  revealButton.addEventListener('click', () =>
+    void handleLocatorAction('reveal', entry, revealButton),
   );
 
-  const copyButton = el('button', {
-    className: 'btn btn--mini',
-    text: 'Pfad kopieren',
-    attrs: { type: 'button' },
-  });
+  const copyButton = el('button', 'btn btn--mini', 'Pfad kopieren');
+  copyButton.type = 'button';
   copyButton.addEventListener('click', () => void handleLocatorAction('copy', entry, copyButton));
+
+  const actions = el('div', 'path-card__actions');
+  actions.appendChild(openButton);
+  actions.appendChild(revealButton);
+  actions.appendChild(copyButton);
 
   const classes = [
     'path-card',
@@ -387,11 +362,11 @@ function buildPathCard(entry: LocatorPath): HTMLElement {
     .filter(Boolean)
     .join(' ');
 
-  return el('div', { className: classes }, [
-    head,
-    el('div', { className: 'path-card__path', text: entry.path }),
-    el('div', { className: 'path-card__actions' }, [openButton, revealButton, copyButton]),
-  ]);
+  const card = el('div', classes);
+  card.appendChild(head);
+  card.appendChild(el('div', 'path-card__path', entry.path));
+  card.appendChild(actions);
+  return card;
 }
 
 async function handleLocatorAction(
@@ -404,7 +379,11 @@ async function handleLocatorAction(
     const result = await api.locator[action](entry.id);
     if (result.ok) {
       const verb =
-        action === 'copy' ? 'Pfad kopiert' : action === 'reveal' ? 'Im Explorer markiert' : 'Geoeffnet';
+        action === 'copy'
+          ? 'Pfad kopiert'
+          : action === 'reveal'
+            ? 'Im Explorer markiert'
+            : 'Geöffnet';
       setStatus(`${verb}: ${entry.path}`, 'ok');
     } else {
       setStatus(`${entry.label}: ${result.error ?? 'Aktion fehlgeschlagen'}`, 'error');
@@ -412,7 +391,9 @@ async function handleLocatorAction(
   } catch (error) {
     setStatus(`${entry.label}: ${(error as Error).message}`, 'error');
   } finally {
-    button.disabled = action !== 'copy' && !entry.exists ? true : false;
+    // "Kopieren" bleibt immer nutzbar; Öffnen/Zeigen nur bei vorhandenem Pfad.
+    if (action !== 'copy') button.disabled = !entry.exists;
+    else button.disabled = false;
   }
 }
 
@@ -426,11 +407,13 @@ function renderPaths(): void {
     : state.locators;
 
   ui.pathGrid.replaceChildren();
+  setText(
+    'path-count',
+    `${formatCount(visible.length)} von ${formatCount(state.locators.length)} Pfaden`,
+  );
 
   if (visible.length === 0) {
-    ui.pathGrid.appendChild(
-      el('p', { className: 'placeholder', text: 'Kein Pfad passt zum Filter.' }),
-    );
+    ui.pathGrid.appendChild(el('p', 'placeholder', 'Kein Pfad passt zum Filter.'));
     return;
   }
 
@@ -449,24 +432,25 @@ async function loadPaths(): Promise<void> {
 async function loadSystemInfo(): Promise<void> {
   const info = await api.system.info();
 
-  const drives = info.drives
+  // Laufwerke stehen in Uebersicht und Monitor – die Kopfzeile bleibt kurz.
+  ui.systemLine.textContent =
+    `${info.username}@${info.hostname}  ·  ${info.platform} ${info.release}`;
+  ui.systemLine.title = `${info.platform} ${info.release} (${info.arch})`;
+  ui.systemLine.title = info.drives
     .filter((drive) => drive.totalBytes > 0)
     .map((drive) => `${drive.name}: ${formatBytes(drive.freeBytes)} frei`)
     .join('  ·  ');
-
-  ui.systemLine.textContent =
-    `${info.username}@${info.hostname}  ·  ${info.platform} ${info.release} (${info.arch})` +
-    (drives ? `  ·  ${drives}` : info.driveError ? `  ·  ${info.driveError}` : '');
 
   ui.elevation.textContent = info.isElevated
     ? 'Rechte: Administrator'
     : 'Rechte: Standardbenutzer';
   ui.elevation.className = `badge ${info.isElevated ? 'badge--ok' : 'badge--muted'}`;
   ui.elevation.title = info.isElevated
-    ? 'System-Ordner wie C:\\Windows\\Temp koennen vollstaendig bereinigt werden.'
-    : 'Ohne Administratorrechte werden geschuetzte Dateien uebersprungen.';
+    ? 'System-Ordner wie C:\\Windows\\Temp können vollständig bereinigt werden.'
+    : 'Ohne Administratorrechte werden geschützte Dateien übersprungen.';
 
-  ui.versions.textContent = `Electron ${info.versions.electron} · Node ${info.versions.node} · Chromium ${info.versions.chrome}`;
+  ui.versions.textContent =
+    `Electron ${info.versions.electron} · Node ${info.versions.node} · Chromium ${info.versions.chrome}`;
 }
 
 /* ------------------------------------------------------------------ *
@@ -489,9 +473,11 @@ function showInfo(button: HTMLElement): void {
   let left = anchor.left + anchor.width / 2 - box.width / 2;
   left = Math.max(margin, Math.min(left, window.innerWidth - box.width - margin));
 
-  // Unterhalb anzeigen, bei Platzmangel oberhalb.
   const below = anchor.bottom + margin;
-  const top = below + box.height > window.innerHeight - margin ? anchor.top - box.height - margin : below;
+  const top =
+    below + box.height > window.innerHeight - margin
+      ? anchor.top - box.height - margin
+      : below;
 
   ui.infoBox.style.left = `${Math.round(left)}px`;
   ui.infoBox.style.top = `${Math.round(Math.max(margin, top))}px`;
@@ -545,9 +531,57 @@ function wireInfoBoxes(): void {
     if (event.key === 'Escape') hideInfo();
   });
 
-  // Beim Scrollen/Resize wandert der Anker – Box einfach schliessen.
   window.addEventListener('resize', hideInfo);
   document.querySelector('.layout')?.addEventListener('scroll', hideInfo, { passive: true });
+}
+
+/* ------------------------------------------------------------------ *
+ * Navigation
+ * ------------------------------------------------------------------ */
+
+const VIEWS: readonly ViewName[] = ['dashboard', 'monitor', 'energy', 'cleaner', 'paths'];
+
+const railButtons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('.rail__item[data-view]'),
+);
+
+function setView(view: ViewName): void {
+  setActiveView(view);
+
+  for (const button of railButtons) {
+    const isActive = button.dataset['view'] === view;
+    button.classList.toggle('is-active', isActive);
+    if (isActive) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+
+  for (const panel of document.querySelectorAll<HTMLElement>('[data-view-panel]')) {
+    panel.classList.toggle('is-active', panel.dataset['viewPanel'] === view);
+  }
+
+  document.querySelector('.layout')?.scrollTo({ top: 0 });
+  monitorViewChanged(view);
+  powerViewChanged(view);
+}
+
+function asView(value: string | undefined): ViewName | null {
+  return value && (VIEWS as readonly string[]).includes(value) ? (value as ViewName) : null;
+}
+
+function wireNavigation(): void {
+  for (const button of railButtons) {
+    button.addEventListener('click', () => {
+      const view = asView(button.dataset['view']);
+      if (view) setView(view);
+    });
+  }
+
+  for (const link of document.querySelectorAll<HTMLButtonElement>('[data-goto]')) {
+    link.addEventListener('click', () => {
+      const view = asView(link.dataset['goto']);
+      if (view) setView(view);
+    });
+  }
 }
 
 /* ------------------------------------------------------------------ *
@@ -559,18 +593,35 @@ function wireEvents(): void {
   ui.clean.addEventListener('click', () => void runClean());
   ui.pathFilter.addEventListener('input', renderPaths);
 
+  ui.selectAll.addEventListener('click', () => {
+    const all = selectableIds();
+    if (all.length === 0) return;
+
+    const noneSelected = all.some((id) => !state.selected.has(id));
+    state.selected = noneSelected ? new Set(all) : new Set<string>();
+
+    renderTargets();
+    updateSelectionState();
+  });
+
+  ui.clean.addEventListener('dblclick', (event) => event.preventDefault());
+
+  byId('dash-clean-scan').addEventListener('click', () => void runScan());
+  byId('dash-clean-open').addEventListener('click', () => setView('cleaner'));
+
   ui.refresh.addEventListener('click', () => {
     state.scans.clear();
     void bootstrap();
   });
 
   api.onProgress((event) => {
-    const prefix = event.phase === 'scan' ? 'Scanne' : 'Loesche';
+    const prefix = event.phase === 'scan' ? 'Scanne' : 'Lösche';
     ui.progressLabel.textContent =
       `${prefix}  ${formatCount(event.files)} Dateien · ${formatBytes(event.bytes)}  —  ${event.currentPath}`;
   });
 
   wireInfoBoxes();
+  wireNavigation();
 }
 
 async function bootstrap(): Promise<void> {
@@ -578,7 +629,8 @@ async function bootstrap(): Promise<void> {
   try {
     await Promise.all([loadSystemInfo(), loadTargets(), loadPaths()]);
     renderTotals();
-    setStatus('Bereit. Klicke auf „Groesse berechnen“, um zu starten.');
+    updateSelectionState();
+    setStatus('Bereit. Live-Telemetrie ist aktiv.');
   } catch (error) {
     setStatus(`Initialisierung fehlgeschlagen: ${(error as Error).message}`, 'error');
   } finally {
@@ -586,5 +638,14 @@ async function bootstrap(): Promise<void> {
   }
 }
 
+initMonitor();
+initPower();
 wireEvents();
+
+// Live-Messung starten und Werte an alle Ansichten verteilen.
+api.monitor.subscribe((snapshot) => {
+  pushSnapshot(snapshot);
+});
+
+setView('dashboard');
 void bootstrap();

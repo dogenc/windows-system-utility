@@ -2,10 +2,10 @@
   <img src="assets/icon.png" alt="DGKN System Utility Logo" width="128" height="128" />
 </p>
 
-<h1 align="center">System Utility by DGKN</h1>
+<h1 align="center">NEXUS System Utility by DGKN</h1>
 
 <p align="center">
-  <strong>Windows-Systemtool zum Aufr&auml;umen und Navigieren &ndash; gebaut mit Electron&nbsp;+&nbsp;TypeScript</strong>
+  <strong>Windows-Telemetrie, Bereinigung und Entwicklerpfade in einer App &ndash; Electron + TypeScript</strong>
 </p>
 
 <p align="center">
@@ -17,52 +17,79 @@
 
 ---
 
-## Features
+## Module
 
 | Modul | Beschreibung |
 | --- | --- |
-| **Temp-Cleaner** | Bereinigt Windows-Temp, User-Temp, Browser-Caches und weitere konfigurierte Ziele mit einem Klick. Zeigt vorher Dateizahl und Groesse an. |
-| **Path-Locator** | Listet gaengige Entwicklerpfade (npm, pip, Cargo, Go, Android SDK u.a.) mit Existenz-Check. Oeffnen, Aufdecken oder Kopieren per Knopfdruck. |
-| **System-Info** | Laufwerke, freier Speicher und Elevations-Status auf einen Blick. |
+| **Übersicht** | Live-Kacheln für CPU, GPU, Arbeitsspeicher und Systemlaufwerk mit Ring-Anzeige und 90-Sekunden-Verlauf. |
+| **NEXUS Monitor** | Task-Manager mit Live-Werten, Per-Core-Auslastung, Temperaturen, Grafikkarten, Programmen und Diensten. |
+| **Energie & Netzwerk** | Verbrauch in Watt, Sitzungsbilanz, Kostenrechner für Strompreis und Nutzungsdauer, Download-/Upload-Volumen. |
+| **Temp-Cleaner** | Bereinigt Windows-Temp, User-Temp, Caches und Shader mit einem Klick. Zeigt vorher Dateizahl und Größe. |
+| **Path-Locator** | Listet Entwickler- und Systempfade mit Existenz-Check. Öffnen, Aufdecken oder Kopieren per Knopfdruck. |
+
+### NEXUS Monitor
+
+Unter Windows läuft ein einzelner, dauerhafter PowerShell-Agent. Er liest die
+Performance-Counter im 1,5-Sekunden-Takt und liefert eine JSON-Zeile pro Messung:
+
+- **CPU** – Gesamtauslastung, jeder Kern einzeln, Modell, Kerne, Threads, Takt
+- **GPU** – Auslastung, VRAM, Temperatur (sofern der Treiber sie meldet)
+- **Arbeitsspeicher** – belegt, frei, Auslagerungsdatei
+- **Datenträger** – Kapazität je Laufwerk, Lesen/Schreiben pro Sekunde, Aktivität
+- **Netzwerk** – Empfangen/Senden pro Sekunde, Link-Geschwindigkeit
+- **Temperaturen** – OpenHardwareMonitor, LibreHardwareMonitor oder ACPI-Zonen
+- **Leistung** – Watt gesamt mit Aufteilung nach CPU, GPU und System
+- **Programme** – Top-Prozesse nach CPU und Arbeitsspeicher, Beenden mit Bestätigung
+- **Dienste** – Status und Starttyp aller Dienste, Filter nach „läuft“ und „gestoppt“
+
+Fällt der Agent aus (Richtlinie, fehlende WMI-Klasse), misst der Main-Prozess
+weiter über Node.js. Die Oberfläche bleibt bedienbar und markiert die
+Einschränkung.
+
+Watt-Werte sind eine Schätzung aus Auslastung und TDP. Liegt ein
+Batterie-Sensor vor, wird dessen gemessene Entladeleistung verwendet.
+
+### Energie & Netzwerk
+
+Der Rechner nutzt den aktuellen Messwert und einen speicherbaren Strompreis:
+
+```
+Tageskosten = Leistung (W) × Nutzung (h) ÷ 1000 × Preis (€/kWh)
+```
+
+Zusätzlich zeigt die Ansicht den Sitzungsverbrauch in Wh, Durchschnitt und
+Spitzenlast sowie das summierte Download- und Upload-Volumen. Netzwerk- und
+Energiewerte werden im Main-Prozess aufsummiert, nicht im Renderer.
 
 ### Temp-Cleaner
 
-<p align="center">
-  <img src="assets/screenshot-cleaner.png" alt="Temp-Cleaner Screenshot" width="720" />
-</p>
+Registrierte Ziele: Benutzer-Temp, System-Temp, INetCache, CrashDumps,
+DirectX-Shader-Cache, Windows-Fehlerberichte, npm-Cache und
+Windows-Update-Downloads. Vor dem Löschen fragt ein nativer Dialog nach.
 
-### Path-Locator
-
-<p align="center">
-  <img src="assets/screenshot-locator.png" alt="Path-Locator Screenshot" width="720" />
-</p>
+> Für `C:\Windows\Temp` und `SoftwareDistribution\Download` die App als
+> **Administrator** starten. Ohne Elevation werden geschützte Dateien
+> übersprungen &ndash; die App bricht nicht ab.
 
 ---
 
 ## Schnellstart
 
 ```bash
-# Abhaengigkeiten installieren
 npm install
-
-# App starten
 npm start
 ```
 
-### Verfuegbare Skripte
+### Skripte
 
 | Skript | Wirkung |
 | --- | --- |
 | `npm run build` | Kompiliert Main, Preload und Renderer nach `dist/` |
 | `npm start` | Build + App starten |
 | `npm run dev` | Build + App mit DevTools |
+| `npm run typecheck` | Nur Typprüfung (strict) |
 | `npm run icon` | Regeneriert `assets/icon.png` und `assets/icon.ico` |
-| `npm run typecheck` | Nur Typpruefung |
-| `npm run clean` | `dist/` loeschen |
 | `npm run dist` | Installer + Portable-EXE bauen (NSIS) |
-
-> Fuer `C:\Windows\Temp` und `SoftwareDistribution\Download` die App als **Administrator** starten.
-> Ohne Elevation werden geschuetzte Dateien uebersprungen &ndash; die App bricht nicht ab.
 
 ---
 
@@ -70,88 +97,54 @@ npm start
 
 ```
 system-utility-by-dgkn/
-├── assets/
-│   ├── icon.svg            Vektor-Quelle des Logos
-│   ├── icon-small.svg      Variante fuer kleine Groessen
-│   ├── icon.png            256x256, generiert
-│   └── icon.ico            Multi-Size 16..256, generiert
-├── scripts/
-│   ├── make-icon.cjs       Rendert Logo → PNG + ICO
-│   ├── copy-assets.mjs     Kopiert Renderer-Assets nach dist/
-│   └── clean.mjs           Loescht dist/
+├── assets/                 Logo, ICO und PNG
+├── scripts/                Icon-Renderer, Asset-Kopie, Clean
 ├── src/
-│   ├── main/main.ts        Main-Prozess: Ziele, Allowlist, fs-Walker, IPC
+│   ├── main/
+│   │   ├── main.ts         Fenster, Allowlist, fs-Walker, IPC
+│   │   └── monitor.ts      PowerShell-Agent, Prozesse, Dienste, Energie
 │   ├── preload/preload.ts  ContextBridge
 │   ├── renderer/
-│   │   ├── index.html      UI-Geruest (strikte CSP)
-│   │   ├── styles.css      Dark-Mode-Theme
-│   │   ├── renderer.ts     UI-Logik
+│   │   ├── index.html      UI-Gerüst (strikte CSP)
+│   │   ├── styles.css      Design System (Glas, Aurora-Palette)
+│   │   ├── renderer.ts     Shell, Cleaner, Path-Locator
+│   │   ├── monitor.ts      Live-Ansichten, Programme, Dienste
+│   │   ├── power.ts        Energie- und Kostenrechner
+│   │   ├── ui.ts           DOM-Helfer, Sparklines, Messwert-Speicher
 │   │   ├── splash.html     Splashscreen
 │   │   └── splash.css      Splash-Styling
 │   └── shared/
-│       ├── api.d.ts        Typen fuer alle drei Prozesse
+│       ├── api.d.ts        Typen für alle Prozesse
 │       └── channels.ts     IPC-Kanalnamen
 ├── package.json
-├── tsconfig.main.json
-└── tsconfig.renderer.json
+└── tsconfig.*.json
 ```
 
 ---
 
 ## Sicherheitsmodell
 
-Die App folgt Electrons Best Practices fuer Prozessisolation:
-
 - **Context Isolation** + **Sandbox** &ndash; kein `nodeIntegration`
 - **Strikte CSP** im Renderer (`default-src 'none'`)
-- **IPC nur ueber IDs** &ndash; der Renderer sendet niemals rohe Dateipfade
-- **Allowlist im Main-Prozess** &ndash; jeder Loeschpfad muss in einem registrierten Ziel liegen
-- **Blockliste** fuer kritische Systempfade (`C:\`, `C:\Windows`, `System32`, Benutzerprofil)
-- **Symlinks/Junctions** werden nicht verfolgt
-- **Bestaetigungsdialog** vor jedem Loeschlauf
-
----
-
-## Icon & Splashscreen
-
-<img src="assets/icon.svg" alt="Logo SVG" width="64" align="left" style="margin-right: 12px;" />
-
-Das Logo ist eine Verlaufskachel (Teal&nbsp;&rarr;&nbsp;Cyan&nbsp;&rarr;&nbsp;Blau&nbsp;&rarr;&nbsp;Violett) mit dem Monogramm&nbsp;**DG**.
-`npm run icon` rendert das SVG in einem Offscreen-BrowserWindow und erzeugt `icon.png` und `icon.ico`.
-
-<br clear="left" />
-
-Beim Start zeigt ein rahmenloser, transparenter Splashscreen Logo und Fortschrittsbalken, bevor das Hauptfenster erscheint. Mindestanzeigedauer: 1100&nbsp;ms; Timeout: 12&nbsp;s.
-
----
-
-## IPC-Architektur
-
-```
-Renderer                Preload (ContextBridge)        Main
-────────                ───────────────────────        ────
-btn-clean click
-  api.cleaner.confirm() → ipcRenderer.invoke        → dialog.showMessageBox
-  api.cleaner.clean()   → ipcRenderer.invoke        → sanitizeIds → purgeDirectory
-                        ← CleanResult[]              ←
-onProgress(cb)          ← ipcRenderer.on             ← webContents.send('op:progress')
-```
-
-Vollstaendige Kanaluebersicht: [`src/shared/channels.ts`](src/shared/channels.ts)
+- **IPC nur über IDs** &ndash; der Renderer sendet keine rohen Dateipfade oder Befehle
+- **Allowlist im Main-Prozess** &ndash; Löschziele und Werkzeuge sind fest registriert
+- **Blockliste** für kritische Systempfade
+- **Symlinks/Junctions** werden beim Löschen nicht verfolgt
+- **Prozess beenden** nur nach nativer Bestätigung; Kernprozesse sind gesperrt
+- **Externe Werkzeuge** nur über feste Namen (`taskmgr.exe`, `resmon.exe`, `mmc.exe`)
+- Prozessnamen für den Dialog werden erneut aus Windows gelesen, nicht aus der UI
 
 ---
 
 ## Build & Release
 
 ```bash
-# Installer + Portable-EXE erzeugen
 npm run dist
-
-# Nur entpacktes Verzeichnis (schnellerer Test)
-npm run dist:dir
 ```
 
-Ausgabe landet in `release/`. Der NSIS-Installer erlaubt benutzerdefinierte Installationspfade und erstellt Desktop- und Startmenue-Verknuepfungen.
+Ausgabe landet in `release/`. Der NSIS-Installer erlaubt benutzerdefinierte
+Installationspfade und erstellt Desktop- und Startmenü-Verknüpfungen. Für den
+Portable-Build wird zusätzlich eine einzelne EXE erzeugt.
 
 ---
 
