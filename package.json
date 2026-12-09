@@ -1,7 +1,7 @@
 {
   "name": "system-utility-by-dgkn-labs",
   "productName": "WSU by DGKN@Labs",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "WSU by DGKN@Labs – Live-Telemetrie, Temp-Cleaner, Energie-Rechner und Path-Locator fuer Windows",
   "author": "DGKN@Labs",
   "license": "MIT",
@@ -16,7 +16,7 @@
     "start": "npm run build && electron .",
     "dev": "npm run build && electron . --dev",
     "typecheck": "tsc -p tsconfig.main.json --noEmit && tsc -p tsconfig.renderer.json --noEmit",
-    "dist": "npm run build && electron-builder --win",
+    "dist": "npm run build && electron-builder --win --publish never",
     "dist:dir": "npm run build && electron-builder --win --dir"
   },
   "devDependencies": {
