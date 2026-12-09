@@ -152,7 +152,8 @@ export function updateRing(ring: HTMLElement, value: number, text?: string): voi
 
 export interface Spark {
   svg: SVGSVGElement;
-  update(values: number[], max?: number): void;
+  /** null = kein Messwert. Die Linie bekommt an dieser Stelle eine Luecke. */
+  update(values: (number | null)[], max?: number): void;
 }
 
 let sparkCounter = 0;
@@ -181,26 +182,59 @@ export function createSpark(tone: Tone): Spark {
   svg.appendChild(area);
   svg.appendChild(line);
 
-  const update = (values: number[], max?: number): void => {
+  const update = (values: (number | null)[], max?: number): void => {
     if (values.length === 0) {
       line.setAttribute('d', '');
       area.setAttribute('d', '');
       return;
     }
 
-    const peak = Math.max(max ?? 0, ...values);
+    const known = values.filter((value): value is number => value !== null && Number.isFinite(value));
+    const peak = Math.max(max ?? 0, ...known);
     const ceiling = peak > 0 ? peak * 1.12 : 1;
     const step = values.length > 1 ? 100 / (values.length - 1) : 100;
 
-    const points = values.map((value, index) => {
-      const x = values.length > 1 ? index * step : 50;
-      const y = 30 - (clamp(value / ceiling, 0, 1) * 28);
-      return `${x.toFixed(2)},${y.toFixed(2)}`;
-    });
+    // Fehlende Werte teilen die Linie in Abschnitte. So entsteht eine Luecke
+    // statt eines Absturzes auf null.
+    const segments: { x: number; y: number }[][] = [];
+    let current: { x: number; y: number }[] = [];
 
-    const path = `M${points.join(' L')}`;
-    line.setAttribute('d', path);
-    area.setAttribute('d', `${path} L100,32 L0,32 Z`);
+    values.forEach((value, index) => {
+      if (value === null || !Number.isFinite(value)) {
+        if (current.length > 0) segments.push(current);
+        current = [];
+        return;
+      }
+
+      const x = values.length > 1 ? index * step : 50;
+      const y = 30 - clamp(value / ceiling, 0, 1) * 28;
+      current.push({ x, y });
+    });
+    if (current.length > 0) segments.push(current);
+
+    const lineParts: string[] = [];
+    const areaParts: string[] = [];
+
+    for (const segment of segments) {
+      const first = segment[0];
+      const last = segment[segment.length - 1];
+      if (!first || !last) continue;
+
+      if (segment.length === 1) {
+        // Ein einzelner Messwert hat keine Linie. Ein kurzer Strich bleibt sichtbar.
+        lineParts.push(`M${first.x.toFixed(2)},${first.y.toFixed(2)} l0.8,0`);
+        continue;
+      }
+
+      const points = segment.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`);
+      lineParts.push(`M${points.join(' L')}`);
+      areaParts.push(
+        `M${points.join(' L')} L${last.x.toFixed(2)},32 L${first.x.toFixed(2)},32 Z`,
+      );
+    }
+
+    line.setAttribute('d', lineParts.join(' '));
+    area.setAttribute('d', areaParts.join(' '));
   };
 
   return { svg, update };

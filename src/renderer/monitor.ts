@@ -199,7 +199,7 @@ function renderChips(snapshot: MonitorSnapshot): void {
 function renderDashboard(snapshot: MonitorSnapshot): void {
   const history = getHistory();
   const cpuSeries = history.map((sample) => sample.cpu.usagePercent);
-  const gpuSeries = history.map((sample) => sample.gpus[0]?.usagePercent ?? 0);
+  const gpuSeries = history.map((sample) => sample.gpus[0]?.usagePercent ?? null);
   const ramSeries = history.map((sample) => sample.memory.usagePercent);
   const diskSeries = history.map((sample) => sample.diskIo.activePercent);
   const netSeries = history.map(
@@ -336,7 +336,7 @@ function renderMonitor(snapshot: MonitorSnapshot): void {
       : 'nicht verfügbar',
   );
   sparks['mon-gpu']?.update(
-    history.map((sample) => sample.gpus[0]?.usagePercent ?? 0),
+    history.map((sample) => sample.gpus[0]?.usagePercent ?? null),
     100,
   );
 
