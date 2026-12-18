@@ -1,19 +1,20 @@
-<p align="center">
-  <img src="assets/icon.png?v=2" alt="WSU Logo" width="128" height="128" />
-</p>
-
-<h1 align="center">WSU by DGKN@Labs</h1>
+<h1 align="center">
+  <img src="docs/readme/banner.png" width="100%" alt="WSU – Windows System Utility · DGKN@Labs">
+</h1>
 
 <p align="center">
   <strong>Windows System Utility &ndash; Telemetrie, Bereinigung und Entwicklerpfade in einer App</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D6?logo=windows&logoColor=white" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white" alt="Electron 43" />
-  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5" />
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" />
+  <a href="package.json"><img src="docs/readme/version.svg" alt="VERSION 1.2.2"></a>
+  <a href="package.json"><img src="docs/readme/language.svg" alt="TypeScript 5"></a>
+  <a href="#schnellstart"><img src="docs/readme/windows.svg" alt="Windows 10 / 11"></a>
+  <a href="package.json"><img src="docs/readme/electron.svg" alt="Electron 43"></a>
+  <a href="LICENSE"><img src="docs/readme/license.svg" alt="MIT"></a>
 </p>
+
+<p align="center"><a href="#module">Module</a> · <a href="#screenshots">Screenshots</a> · <a href="#schnellstart">Schnellstart</a></p>
 
 ---
 

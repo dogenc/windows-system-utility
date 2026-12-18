@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="28" viewBox="0 0 130 28" role="img" aria-label="TypeScript 5">
+<title>TypeScript 5</title>
+<rect width="130" height="28" rx="4" fill="#132336"/><path fill="#83d7ff" d="M28 0H126q4 0 4 4v20q0 4-4 4H28Z"/>
+<g transform="translate(7 7) scale(.7)" fill="none" stroke="#83d7ff" color="#83d7ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5 1 10l4 5m10-10 4 5-4 5M12 2 8 18"/></g>
+<g font-family="DejaVu Sans Mono,monospace" font-size="11" font-weight="bold" text-anchor="middle"><text x="25" y="18" fill="#f3f8ff"></text><text x="79" y="18" fill="#091624">TypeScript 5</text></g></svg>
